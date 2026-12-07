@@ -16,6 +16,7 @@ export const SAMPLE_CATEGORIES = [
   'ServiceAccount-Aware Policies (Calico-Specific)',
   'GlobalNetworkPolicy & Cluster Protection',
   'Kubernetes NetworkPolicy',
+  'Kubernetes ClusterNetworkPolicy',
   'Production Reference Architectures',
 ];
 
@@ -781,6 +782,143 @@ spec:
         - protocol: TCP
           port: 32000
           endPort: 32768`,
+  },
+
+  // ── Kubernetes ClusterNetworkPolicy ────────────────────────────────
+  {
+    id: 'cnp-admin-cluster-guardrails',
+    name: 'cnp-admin-cluster-guardrails',
+    description: 'Admin-tier guardrails: always allow DNS and monitoring, block cloud metadata, pass the rest on to NetworkPolicies.',
+    category: 'Kubernetes ClusterNetworkPolicy',
+    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: cluster-guardrails
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    # Monitoring may always scrape metrics
+    - name: allow-monitoring
+      action: Accept
+      from:
+        - namespaces:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 9090
+    # Everything else is decided by namespace NetworkPolicies
+    - name: delegate-to-namespaces
+      action: Pass
+      from:
+        - namespaces: {}
+  egress:
+    # DNS must always work
+    - name: allow-dns
+      action: Accept
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+            podSelector:
+              matchLabels:
+                k8s-app: kube-dns
+      protocols:
+        - udp:
+            destinationPort:
+              number: 53
+        - tcp:
+            destinationPort:
+              number: 53
+    # Nobody may reach the cloud metadata endpoint
+    - name: deny-cloud-metadata
+      action: Deny
+      to:
+        - networks:
+            - 169.254.169.254/32`,
+  },
+  {
+    id: 'cnp-admin-restrict-tenant-egress',
+    name: 'cnp-admin-restrict-tenant-egress',
+    description: 'Admin-tier egress lockdown for tenant pods: approved domains and the API server only.',
+    category: 'Kubernetes ClusterNetworkPolicy',
+    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: restrict-tenant-egress
+spec:
+  tier: Admin
+  priority: 20
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          tenant: restricted
+      podSelector:
+        matchLabels:
+          app: batch-worker
+  egress:
+    # Approved external services, by domain name
+    - name: allow-approved-domains
+      action: Accept
+      to:
+        - domainNames:
+            - "*.example.com"
+            - registry.k8s.io
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 443
+    # The Kubernetes API server on control-plane nodes
+    - name: allow-api-server
+      action: Accept
+      to:
+        - nodes:
+            matchLabels:
+              node-role.kubernetes.io/control-plane: ""
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 6443
+    # No other traffic may leave the cluster
+    - name: deny-internet
+      action: Deny
+      to:
+        - networks:
+            - 0.0.0.0/0`,
+  },
+  {
+    id: 'cnp-baseline-default-deny',
+    name: 'cnp-baseline-default-deny',
+    description: 'Baseline-tier default: deny cross-namespace ingress unless a NetworkPolicy allows it.',
+    category: 'Kubernetes ClusterNetworkPolicy',
+    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: baseline-default-deny
+spec:
+  tier: Baseline
+  priority: 100
+  subject:
+    namespaces: {}
+  ingress:
+    # Platform namespaces stay reachable by default
+    - name: allow-platform
+      action: Accept
+      from:
+        - namespaces:
+            matchLabels:
+              platform: "true"
+    # Applies only to pods that no NetworkPolicy selects
+    - name: deny-everything-else
+      action: Deny
+      from:
+        - namespaces: {}`,
   },
 
   // ── Production Reference Architectures ─────────────────────────────

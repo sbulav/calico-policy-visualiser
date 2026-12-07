@@ -12,6 +12,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   'GlobalNetworkPolicy & Cluster Protection': '\u{1F512}',
   'Production Reference Architectures': '\u{1F3D7}\uFE0F',
   'Kubernetes NetworkPolicy': '\u2388\uFE0F',
+  'Kubernetes ClusterNetworkPolicy': '\u{1F3DB}\uFE0F',
 };
 
 type ExamplesModalProps = {

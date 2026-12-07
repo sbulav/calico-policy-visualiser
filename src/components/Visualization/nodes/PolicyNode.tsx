@@ -1,12 +1,43 @@
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { PolicyNodeData } from '../../../types/graph';
+import type { EffectiveDefault, PolicyNodeData } from '../../../types/graph';
 
 type PolicyNodeComponentProps = NodeProps & { data: PolicyNodeData };
 
+const DEFAULT_BADGES: Record<EffectiveDefault, { label: string; className: string }> = {
+  allow: { label: 'Allow', className: 'bg-green-500/10 text-green-400 border-green-500/30' },
+  deny: { label: 'Deny', className: 'bg-red-500/10 text-red-400 border-red-500/30' },
+  pass: { label: 'Pass', className: 'bg-blue-500/10 text-blue-400 border-blue-500/30' },
+};
+
+function getScopeLabel(data: PolicyNodeData): string {
+  if (data.policySource === 'clusterNetworkPolicy') return 'Cluster';
+  return data.kind === 'GlobalNetworkPolicy' ? 'Global' : 'Namespaced';
+}
+
+function getMetaText(data: PolicyNodeData): string {
+  switch (data.policySource) {
+    case 'calico':
+      return `tier: ${data.tier}${data.order !== undefined ? ` | order: ${data.order}` : ''}`;
+    case 'clusterNetworkPolicy':
+      return `tier: ${data.tier}${data.order !== undefined ? ` | priority: ${data.order}` : ''}`;
+    default:
+      return 'k8s networking.k8s.io/v1';
+  }
+}
+
+function DefaultBadge({ direction, value }: { direction: string; value: EffectiveDefault }) {
+  const badge = DEFAULT_BADGES[value];
+  return (
+    <div className={`flex-1 text-center text-[10px] font-bold uppercase tracking-wider px-2 py-1.5 rounded-lg border ${badge.className}`}>
+      {`${direction} Default ${badge.label}`}
+    </div>
+  );
+}
+
 function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
-  const isGlobal = data.kind === 'GlobalNetworkPolicy';
-  const isCalico = data.policySource === 'calico';
+  const scopeLabel = getScopeLabel(data);
+  const isClusterScoped = scopeLabel !== 'Namespaced';
 
   return (
     <div className="relative min-w-[280px] max-w-[360px]">
@@ -22,14 +53,14 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
         <div className="bg-indigo-500/20 px-4 py-2 border-b border-indigo-500/30">
           <div className="flex items-center gap-2">
             <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-              isGlobal
+              isClusterScoped
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                 : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
             }`}>
-              {isGlobal ? 'Global' : 'Namespaced'}
+              {scopeLabel}
             </span>
             <span className="text-[10px] text-slate-400 font-mono">
-              {isCalico ? `tier: ${data.tier}${data.order !== undefined ? ` | order: ${data.order}` : ''}` : 'k8s networking.k8s.io/v1'}
+              {getMetaText(data)}
             </span>
           </div>
         </div>
@@ -116,20 +147,8 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
 
           {/* Defaults — show effective default (accounts for catch-all rules) */}
           <div className="flex gap-2 pt-1">
-            <div className={`flex-1 text-center text-[10px] font-bold uppercase tracking-wider px-2 py-1.5 rounded-lg border ${
-              data.effectiveIngressDefault === 'deny'
-                ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                : 'bg-green-500/10 text-green-400 border-green-500/30'
-            }`}>
-              {`Ingress Default ${data.effectiveIngressDefault === 'deny' ? 'Deny' : 'Allow'}`}
-            </div>
-            <div className={`flex-1 text-center text-[10px] font-bold uppercase tracking-wider px-2 py-1.5 rounded-lg border ${
-              data.effectiveEgressDefault === 'deny'
-                ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                : 'bg-green-500/10 text-green-400 border-green-500/30'
-            }`}>
-              {`Egress Default ${data.effectiveEgressDefault === 'deny' ? 'Deny' : 'Allow'}`}
-            </div>
+            <DefaultBadge direction="Ingress" value={data.effectiveIngressDefault} />
+            <DefaultBadge direction="Egress" value={data.effectiveEgressDefault} />
           </div>
         </div>
       </div>

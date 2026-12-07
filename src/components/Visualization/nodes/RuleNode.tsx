@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { RuleDetail, RuleNodeData, SourceRange } from '../../../types/graph';
+import type { InferredState, RuleDetail, RuleNodeData, SourceRange } from '../../../types/graph';
 import type { RuleAction } from '../../../types/calico';
 import { usePolicyDispatch } from '../../../context/usePolicyContext';
 import { isValidPort, isValidCidr } from '../../../lib/ipUtils';
@@ -8,6 +8,15 @@ import { isValidPort, isValidCidr } from '../../../lib/ipUtils';
 type RuleNodeComponentProps = NodeProps & { data: RuleNodeData };
 
 const MAX_VISIBLE_PORTS = 3;
+const MAX_VISIBLE_DOMAINS = 4;
+
+// Card colours, icon and wording for each inferred state
+const INFERRED_STATE_STYLES: Record<InferredState, { card: string; label: string; icon: string; text: string }> = {
+  allowed: { card: 'bg-green-500/5 border-green-500/15 text-green-400/80', label: 'text-green-400/70', icon: '✅', text: 'allowed' },
+  denied: { card: 'bg-red-500/5 border-red-500/15 text-red-400/80', label: 'text-red-400/70', icon: '❌', text: 'denied' },
+  uncertain: { card: 'bg-orange-500/5 border-orange-500/15 text-orange-400/80', label: 'text-orange-400/70', icon: '\u{1F7E0}', text: 'likely' },
+  passed: { card: 'bg-blue-500/5 border-blue-500/15 text-blue-400/80', label: 'text-blue-400/70', icon: '\u{1F535}', text: 'passed' },
+};
 
 function getCategoryIcon(category: string): string {
   switch (category) {
@@ -304,6 +313,25 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
         </div>
       )}
 
+      {/* Domain names (ClusterNetworkPolicy) */}
+      {rule.domains && rule.domains.length > 0 && (
+        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug break-all">
+          {rule.domains.slice(0, MAX_VISIBLE_DOMAINS).map((domain, j) => (
+            <div key={j}>{domain}</div>
+          ))}
+          {rule.domains.length > MAX_VISIBLE_DOMAINS && (
+            <div title={rule.domains.join('\n')}>+{rule.domains.length - MAX_VISIBLE_DOMAINS} more</div>
+          )}
+        </div>
+      )}
+
+      {/* Node selector (ClusterNetworkPolicy) */}
+      {rule.nodeSelector && (
+        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug truncate">
+          nodes: {rule.nodeSelector}
+        </div>
+      )}
+
       {/* Selector */}
       {rule.selector && (
         <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug truncate">
@@ -485,30 +513,19 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
             <>
               <div className="border-t border-slate-600/40 my-1.5" />
               {groups.inferredStatuses.map((status, i) => {
-                const cardClass = status.state === 'allowed'
-                  ? 'bg-green-500/5 border-green-500/15 text-green-400/80'
-                  : status.state === 'denied'
-                    ? 'bg-red-500/5 border-red-500/15 text-red-400/80'
-                    : 'bg-orange-500/5 border-orange-500/15 text-orange-400/80';
-                const icon = status.state === 'allowed' ? '\u2705' : status.state === 'denied' ? '\u274C' : '\u{1F7E0}';
-                const labelClass = status.state === 'allowed'
-                  ? 'text-green-400/70'
-                  : status.state === 'denied'
-                    ? 'text-red-400/70'
-                    : 'text-orange-400/70';
-                const stateLabel = status.state === 'allowed' ? 'allowed' : status.state === 'denied' ? 'denied' : 'likely';
+                const stateStyle = INFERRED_STATE_STYLES[status.state];
 
                 return (
                   <div
                     key={i}
-                    className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${cardClass}`}
+                    className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${stateStyle.card}`}
                     title={status.reason}
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px]">{icon}</span>
+                      <span className="text-[10px]">{stateStyle.icon}</span>
                       <span className="font-semibold text-[10px]">{status.label}</span>
-                      <span className={`text-[10px] font-mono ${labelClass}`}>
-                        {stateLabel}
+                      <span className={`text-[10px] font-mono ${stateStyle.label}`}>
+                        {stateStyle.text}
                       </span>
                     </div>
                     <div className="text-[9px] opacity-60 pl-5 leading-snug mt-0.5">

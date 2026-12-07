@@ -76,6 +76,14 @@ function LabelEditor({
 
 // ---- Verdict badge ----
 
+// What happened to traffic that no rule matched, per verdict
+const DEFAULT_APPLIED_TEXT: Record<AccessTestResult['verdict'], string> = {
+  allowed: 'implicit allow applied',
+  denied: 'implicit deny applied',
+  passed: 'left to later policies and tiers',
+  unknown: 'outcome unknown',
+};
+
 function VerdictBadge({ verdict }: { verdict: AccessTestResult['verdict'] }) {
   const config = {
     allowed: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-400', label: 'ALLOWED' },
@@ -567,7 +575,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                     </div>
                     {result.appliedDefault && (
                       <div className="px-2.5 py-1.5 mt-1 rounded-lg border border-slate-700/50 bg-slate-800/30 text-xs text-slate-400">
-                        No rule matched — {result.verdict === 'allowed' ? 'implicit allow' : 'implicit deny'} applied
+                        No rule matched — {DEFAULT_APPLIED_TEXT[result.verdict]}
                       </div>
                     )}
                   </div>

@@ -1426,3 +1426,690 @@ spec:
     expect(result.ruleLineRanges).not.toBeNull();
   });
 });
+
+describe('parseYaml — ClusterNetworkPolicy', () => {
+  it('detects and parses a minimal ClusterNetworkPolicy', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: cluster-wide-deny-example
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.policySource).toBe('clusterNetworkPolicy');
+    expect(result.policy!.kind).toBe('ClusterNetworkPolicy');
+    expect(result.policy!.name).toBe('cluster-wide-deny-example');
+    expect(result.policy!.namespace).toBeUndefined();
+    expect(result.policy!.tier).toBe('Admin');
+    expect(result.policy!.order).toBe(10);
+  });
+
+  it('maps a namespaces subject to all pods in the selected namespaces', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: subject-namespaces
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces:
+      matchLabels:
+        kubernetes.io/metadata.name: sensitive-ns`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.selector).toBe('all()');
+    expect(result.policy!.namespaceSelector).toBe("kubernetes.io/metadata.name == 'sensitive-ns'");
+  });
+
+  it('maps a pods subject to the pod selector within the selected namespaces', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: subject-pods
+spec:
+  tier: Baseline
+  priority: 20
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          env: prod
+      podSelector:
+        matchLabels:
+          app: db`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.tier).toBe('Baseline');
+    expect(result.policy!.selector).toBe("app == 'db'");
+    expect(result.policy!.namespaceSelector).toBe("env == 'prod'");
+  });
+
+  it('normalizes an ingress Deny rule from all namespaces', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: cluster-wide-deny-example
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces:
+      matchLabels:
+        kubernetes.io/metadata.name: sensitive-ns
+  ingress:
+    - name: select-all-deny-all
+      action: Deny
+      from:
+        - namespaces: {}`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.types).toEqual(['Ingress']);
+    expect(result.policy!.ingressRules).toEqual([
+      { action: 'Deny', source: { namespaceSelector: 'all()' } },
+    ]);
+    expect(result.policy!.egressRules).toEqual([]);
+  });
+
+  it('normalizes an egress Pass rule to pods in selected namespaces', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: pub-svc-delegate-example
+spec:
+  tier: Admin
+  priority: 20
+  subject:
+    namespaces: {}
+  egress:
+    - action: Pass
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: bar-ns-1
+            podSelector:
+              matchLabels:
+                app: svc-pub`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.types).toEqual(['Egress']);
+    expect(result.policy!.ingressRules).toEqual([]);
+    expect(result.policy!.egressRules).toEqual([
+      {
+        action: 'Pass',
+        destination: {
+          selector: "app == 'svc-pub'",
+          namespaceSelector: "kubernetes.io/metadata.name == 'bar-ns-1'",
+        },
+      },
+    ]);
+  });
+
+  it('splits egress protocols into one rule per protocol', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: egress-protocols
+spec:
+  tier: Admin
+  priority: 20
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - namespaces:
+            matchLabels:
+              team: dns
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 8080
+        - destinationNamedPort: web-alt
+        - udp:
+            destinationPort:
+              number: 53
+        - tcp:
+            destinationPort:
+              range:
+                start: 9000
+                end: 9100`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.egressRules).toEqual([
+      {
+        action: 'Allow',
+        protocol: 'TCP',
+        destination: { namespaceSelector: "team == 'dns'", ports: [8080, '9000:9100'] },
+      },
+      {
+        action: 'Allow',
+        destination: { namespaceSelector: "team == 'dns'", ports: ['web-alt'] },
+      },
+      {
+        action: 'Allow',
+        protocol: 'UDP',
+        destination: { namespaceSelector: "team == 'dns'", ports: [53] },
+      },
+    ]);
+  });
+
+  it('applies ingress protocols to destination ports and treats a protocol without a port as all ports', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: ingress-protocols
+spec:
+  tier: Baseline
+  priority: 5
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Accept
+      from:
+        - namespaces:
+            matchLabels:
+              team: monitoring
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 443
+        - udp: {}
+        - udp:
+            destinationPort:
+              number: 53`;
+
+    const result = parseYaml(yaml);
+    expect(result.error).toBeNull();
+    expect(result.policy!.ingressRules).toEqual([
+      {
+        action: 'Allow',
+        protocol: 'TCP',
+        source: { namespaceSelector: "team == 'monitoring'" },
+        destination: { ports: [443] },
+      },
+      {
+        action: 'Allow',
+        protocol: 'UDP',
+        source: { namespaceSelector: "team == 'monitoring'" },
+      },
+    ]);
+  });
+
+  it('maps an egress networks peer to CIDR nets', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: deny-private-ranges
+spec:
+  tier: Baseline
+  priority: 50
+  subject:
+    namespaces: {}
+  egress:
+    - action: Deny
+      to:
+        - networks:
+            - 10.0.0.0/8
+            - 192.168.0.0/16
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy!.egressRules).toEqual([
+      { action: 'Deny', destination: { nets: ['10.0.0.0/8', '192.168.0.0/16'] } },
+    ]);
+  });
+
+  it('maps an egress domainNames peer to destination domains', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: allow-k8s-io
+spec:
+  tier: Admin
+  priority: 20
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - domainNames:
+            - kubernetes.io
+            - "*.kubernetes.io"
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy!.egressRules).toEqual([
+      { action: 'Allow', destination: { domains: ['kubernetes.io', '*.kubernetes.io'] } },
+    ]);
+  });
+
+  it('maps an egress nodes peer to a node selector', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: allow-control-plane-nodes
+spec:
+  tier: Admin
+  priority: 30
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - nodes:
+            matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 6443
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy!.egressRules).toEqual([
+      {
+        action: 'Allow',
+        protocol: 'TCP',
+        destination: { nodeSelector: 'has(node-role.kubernetes.io/control-plane)', ports: [6443] },
+      },
+    ]);
+  });
+
+  it('has no implicit deny: unmatched traffic passes on, a direction without rules is unaffected', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: ingress-only
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Deny
+      from:
+        - namespaces:
+            matchLabels:
+              tenant: untrusted
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy!.ingressDefault).toBe('pass');
+    expect(result.policy!.egressDefault).toBe('allow');
+  });
+
+  it('rejects other kinds under the ClusterNetworkPolicy apiVersion', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: AdminNetworkPolicy
+metadata:
+  name: legacy
+spec:
+  priority: 10
+  subject:
+    namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy).toBeNull();
+    expect(result.error).toBe(
+      'Unsupported kind: "AdminNetworkPolicy". policy.networking.k8s.io/v1alpha2 supports "ClusterNetworkPolicy" only',
+    );
+  });
+
+  it('reports a missing metadata.name', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy).toBeNull();
+    expect(result.error).toBe('Missing metadata.name');
+  });
+
+  it('rejects a tier other than Admin or Baseline', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-tier
+spec:
+  tier: Platform
+  priority: 10
+  subject:
+    namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy).toBeNull();
+    expect(result.error).toBe('Invalid spec.tier: "Platform". Expected "Admin" or "Baseline"');
+  });
+
+  it('requires spec.tier', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: no-tier
+spec:
+  priority: 10
+  subject:
+    namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy).toBeNull();
+    expect(result.error).toBe('Missing spec.tier. Expected "Admin" or "Baseline"');
+  });
+
+  it('ignores a rule with an unknown action and warns about it', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-action
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Allow
+      from:
+        - namespaces: {}
+    - action: Deny
+      from:
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.ingressRules).toEqual([
+      { action: 'Deny', source: { namespaceSelector: 'all()' }, destination: undefined },
+    ]);
+    expect(result.warnings).toEqual([
+      'Ingress rule 1: unknown action "Allow" (expected "Accept", "Deny" or "Pass"); rule ignored',
+    ]);
+  });
+
+  it('ignores an egress rule without an action and warns about it', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: no-action
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - namespaces: {}
+    - to:
+        - networks:
+            - 0.0.0.0/0
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Allow', destination: { namespaceSelector: 'all()' } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 2: missing action (expected "Accept", "Deny" or "Pass"); rule ignored',
+    ]);
+  });
+
+  it('points every rule expanded from one YAML rule at that YAML rule\'s lines', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: ranges
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Accept
+      from:
+        - namespaces: {}
+        - pods:
+            namespaceSelector: {}
+            podSelector: {}
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 80
+        - udp:
+            destinationPort:
+              number: 53
+    - action: Deny
+      from:
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.ingressRules).toHaveLength(5);
+    expect(result.ruleLineRanges?.ingress).toEqual([
+      { startLine: 11, endLine: 23 },
+      { startLine: 11, endLine: 23 },
+      { startLine: 11, endLine: 23 },
+      { startLine: 11, endLine: 23 },
+      { startLine: 24, endLine: 26 },
+    ]);
+  });
+
+  it('reports bad ports and CIDRs once, against the YAML rule they were written in', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-values
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - namespaces: {}
+        - pods:
+            namespaceSelector: {}
+            podSelector: {}
+    - action: Deny
+      to:
+        - networks:
+            - 10.0.0.0/33
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 70000
+        - udp:
+            destinationPort:
+              number: 53
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toHaveLength(4);
+    expect(result.warnings).toEqual([
+      'Egress rule 2: destination port 70000 is out of range (0–65535)',
+      'Egress rule 2: destination net "10.0.0.0/33" is not valid CIDR notation (expected x.x.x.x/0-32)',
+    ]);
+  });
+
+  it('ignores an egress-only peer type in an ingress rule and warns about it', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: ingress-networks
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Accept
+      from:
+        - networks:
+            - 10.0.0.0/8
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.ingressRules).toEqual([
+      { action: 'Allow', source: { namespaceSelector: 'all()' }, destination: undefined },
+    ]);
+    expect(result.warnings).toEqual([
+      'Ingress rule 1: peer 1 uses "networks", which is only valid in egress rules; peer ignored',
+    ]);
+  });
+
+  it('skips unfinished rules and peers instead of failing while the policy is being typed', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: half-typed
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    -
+    - action: Accept
+      to:
+        -
+        - namespaces:
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Allow', destination: { namespaceSelector: 'all()' } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: missing action (expected "Accept", "Deny" or "Pass"); rule ignored',
+      'Egress rule 2: peer 1 has no peer type (expected one of namespaces, pods, nodes, networks, domainNames); peer ignored',
+      'Egress rule 2: peer 2 has no peer type (expected one of namespaces, pods, nodes, networks, domainNames); peer ignored',
+    ]);
+  });
+
+  it('treats a selector omitted from a pods peer as matching everything', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: pods-defaults
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Accept
+      from:
+        - pods:
+            podSelector:
+              matchLabels:
+                app: db
+        - pods: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.ingressRules).toEqual([
+      { action: 'Allow', source: { selector: "app == 'db'", namespaceSelector: 'all()' }, destination: undefined },
+      { action: 'Allow', source: { selector: 'all()', namespaceSelector: 'all()' }, destination: undefined },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('warns when the required priority or subject is missing', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bare
+spec:
+  tier: Baseline
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.selector).toBe('all()');
+    expect(result.warnings).toEqual([
+      'Missing spec.priority (expected an integer from 0 to 1000)',
+      'Missing spec.subject (expected "namespaces" or "pods"); shown as applying to every pod',
+    ]);
+  });
+
+  it('warns when the priority is outside 0–1000', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: too-low-priority
+spec:
+  tier: Admin
+  priority: 1001
+  subject:
+    pods:
+      podSelector:
+        matchLabels:
+          app: web
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.order).toBe(1001);
+    expect(result.policy?.selector).toBe("app == 'web'");
+    expect(result.policy?.namespaceSelector).toBe('all()');
+    expect(result.warnings).toEqual([
+      'Invalid spec.priority: 1001 (expected an integer from 0 to 1000)',
+    ]);
+  });
+
+  it('drops empty entries from networks and domainNames lists', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: half-typed-lists
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - networks:
+            -
+            - 10.0.0.0/8
+        - domainNames:
+            -
+            - example.com
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Allow', destination: { nets: ['10.0.0.0/8'] } },
+      { action: 'Allow', destination: { domains: ['example.com'] } },
+    ]);
+    expect(result.warnings).toEqual([]);
+  });
+});

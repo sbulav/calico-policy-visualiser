@@ -7,9 +7,18 @@ import type {
   KubernetesNetworkPolicyPort,
   KubernetesNetworkPolicyIngressRule,
   KubernetesNetworkPolicyEgressRule,
+  ClusterNetworkPolicy,
+  ClusterNetworkPolicySpec,
+  ClusterNetworkPolicyAction,
+  ClusterNetworkPolicyTier,
+  ClusterNetworkPolicyIngressRule,
+  ClusterNetworkPolicyEgressRule,
+  ClusterNetworkPolicyPeer,
+  ClusterNetworkPolicyProtocol,
   PolicyKind,
   ResolvedPolicy,
   Rule,
+  RuleAction,
   EntityRule,
   Port,
 } from '../../types/calico';
@@ -26,7 +35,9 @@ interface ParseResult {
 
 const CALICO_API_VERSION = 'projectcalico.org/v3';
 const K8S_API_VERSION = 'networking.k8s.io/v1';
+const CNP_API_VERSION = 'policy.networking.k8s.io/v1alpha2';
 const CALICO_KINDS: PolicyKind[] = ['NetworkPolicy', 'GlobalNetworkPolicy'];
+const CNP_TIERS: ClusterNetworkPolicyTier[] = ['Admin', 'Baseline'];
 export const K8S_TIER_SENTINEL = 'kubernetes';
 
 // Filter null/undefined values that js-yaml produces from incomplete YAML list
@@ -130,12 +141,15 @@ function sanitizePolicySelector(value: unknown): string | undefined {
 
 /** Validate ports and CIDRs in all rules, returning human-readable warnings.
  *  This is non-blocking — the policy is still returned even if there are warnings.
+ *
+ *  `sourceIndexes` gives, per rule, the index of the YAML rule it was expanded
+ *  from; warnings are then labelled with that rule and reported once each.
  */
-function collectWarnings(rules: Rule[], direction: 'Ingress' | 'Egress'): string[] {
+function collectWarnings(rules: Rule[], direction: 'Ingress' | 'Egress', sourceIndexes?: number[]): string[] {
   const warnings: string[] = [];
 
   rules.forEach((rule, idx) => {
-    const ruleLabel = `${direction} rule ${idx + 1}`;
+    const ruleLabel = `${direction} rule ${(sourceIndexes?.[idx] ?? idx) + 1}`;
 
     const checkPorts = (ports: Port[] | undefined, fieldName: string) => {
       if (!ports) return;
@@ -170,7 +184,7 @@ function collectWarnings(rules: Rule[], direction: 'Ingress' | 'Egress'): string
     }
   });
 
-  return warnings;
+  return sourceIndexes ? [...new Set(warnings)] : warnings;
 }
 
 export function parseYaml(yamlStr: string): ParseResult {
@@ -192,17 +206,19 @@ export function parseYaml(yamlStr: string): ParseResult {
 
   const doc = parsed as Record<string, unknown>;
 
-  let parsedResult: { policy: ResolvedPolicy; warnings: string[] };
+  let parsedResult: PolicyParse;
 
   try {
     if (doc.apiVersion === CALICO_API_VERSION) {
       parsedResult = parseCalicoPolicy(doc);
     } else if (doc.apiVersion === K8S_API_VERSION) {
       parsedResult = parseKubernetesPolicy(doc);
+    } else if (doc.apiVersion === CNP_API_VERSION) {
+      parsedResult = parseClusterNetworkPolicy(doc);
     } else {
       return {
         policy: null,
-        error: `Unsupported apiVersion: "${doc.apiVersion}". Expected "${CALICO_API_VERSION}" or "${K8S_API_VERSION}"`,
+        error: `Unsupported apiVersion: "${doc.apiVersion}". Expected "${CALICO_API_VERSION}", "${K8S_API_VERSION}" or "${CNP_API_VERSION}"`,
         warnings: [],
         ruleLineRanges: null,
       };
@@ -216,13 +232,30 @@ export function parseYaml(yamlStr: string): ParseResult {
     };
   }
 
-  const ruleLineRanges = mapRuleLineRanges(yamlStr);
+  const yamlRanges = mapRuleLineRanges(yamlStr);
+  const sourceIndexes = parsedResult.ruleSourceIndexes;
+  // One YAML rule can expand into several normalized rules (or none); point each
+  // normalized rule back at the lines of the YAML rule it came from.
+  const ruleLineRanges = sourceIndexes
+    ? {
+      ingress: sourceIndexes.ingress.map((idx) => yamlRanges.ingress[idx]),
+      egress: sourceIndexes.egress.map((idx) => yamlRanges.egress[idx]),
+    }
+    : yamlRanges;
   return {
     policy: parsedResult.policy,
     error: null,
     warnings: parsedResult.warnings,
     ruleLineRanges,
   };
+}
+
+interface PolicyParse {
+  policy: ResolvedPolicy;
+  warnings: string[];
+  // For each normalized rule, the index of the YAML rule it was expanded from.
+  // Omitted when normalized rules map one-to-one onto YAML rules.
+  ruleSourceIndexes?: { ingress: number[]; egress: number[] };
 }
 
 function parseCalicoPolicy(doc: Record<string, unknown>): { policy: ResolvedPolicy; warnings: string[] } {
@@ -344,6 +377,258 @@ function parseKubernetesPolicy(doc: Record<string, unknown>): { policy: Resolved
   );
 
   return { policy: resolved, warnings };
+}
+
+function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
+  if (doc.kind !== 'ClusterNetworkPolicy') {
+    throw new Error(`Unsupported kind: "${doc.kind}". ${CNP_API_VERSION} supports "ClusterNetworkPolicy" only`);
+  }
+
+  const rawDoc = doc as unknown as ClusterNetworkPolicy;
+  if (!rawDoc.metadata?.name) {
+    throw new Error('Missing metadata.name');
+  }
+
+  const spec = (doc.spec ?? {}) as ClusterNetworkPolicySpec;
+  if (spec.tier === undefined || spec.tier === null) {
+    throw new Error('Missing spec.tier. Expected "Admin" or "Baseline"');
+  }
+  if (!CNP_TIERS.includes(spec.tier)) {
+    throw new Error(`Invalid spec.tier: "${spec.tier}". Expected "Admin" or "Baseline"`);
+  }
+  const warnings: string[] = [];
+
+  const priority = spec.priority;
+  if (priority === undefined || priority === null) {
+    warnings.push('Missing spec.priority (expected an integer from 0 to 1000)');
+  } else if (!Number.isInteger(priority) || priority < 0 || priority > 1000) {
+    warnings.push(`Invalid spec.priority: ${priority} (expected an integer from 0 to 1000)`);
+  }
+
+  // Subject: either whole namespaces, or pods (pod selector within selected namespaces).
+  // Selectors omitted from `pods` are empty selectors, which match everything.
+  const subject = spec.subject;
+  let selector = 'all()';
+  let namespaceSelector: string | undefined;
+  if (subject?.pods != null) {
+    selector = labelSelectorToExpression(subject.pods.podSelector ?? {}) ?? 'all()';
+    namespaceSelector = labelSelectorToExpression(subject.pods.namespaceSelector ?? {});
+  } else if (subject?.namespaces != null) {
+    namespaceSelector = labelSelectorToExpression(subject.namespaces);
+  } else {
+    warnings.push('Missing spec.subject (expected "namespaces" or "pods"); shown as applying to every pod');
+  }
+
+  const ruleSourceIndexes = { ingress: [] as number[], egress: [] as number[] };
+  const ingressRules = normalizeCnpIngressRules(spec.ingress, warnings, ruleSourceIndexes.ingress);
+  const egressRules = normalizeCnpEgressRules(spec.egress, warnings, ruleSourceIndexes.egress);
+  const types: ResolvedPolicy['types'] = [];
+  if (ingressRules.length > 0) types.push('Ingress');
+  if (egressRules.length > 0) types.push('Egress');
+
+  const resolved: ResolvedPolicy = {
+    raw: rawDoc,
+    policySource: 'clusterNetworkPolicy',
+    apiVersion: CNP_API_VERSION,
+    name: rawDoc.metadata.name,
+    namespace: undefined,
+    kind: 'ClusterNetworkPolicy',
+    tier: spec.tier,
+    order: typeof priority === 'number' ? priority : undefined,
+    selector,
+    namespaceSelector,
+    serviceAccountSelector: undefined,
+    types,
+    ingressRules,
+    egressRules,
+    ingressDefault: ingressRules.length > 0 ? 'pass' : 'allow',
+    egressDefault: egressRules.length > 0 ? 'pass' : 'allow',
+  };
+
+  warnings.push(
+    ...collectWarnings(ingressRules, 'Ingress', ruleSourceIndexes.ingress),
+    ...collectWarnings(egressRules, 'Egress', ruleSourceIndexes.egress),
+  );
+
+  return { policy: resolved, warnings, ruleSourceIndexes };
+}
+
+const CNP_ACTIONS: Record<ClusterNetworkPolicyAction, RuleAction> = {
+  Accept: 'Allow',
+  Deny: 'Deny',
+  Pass: 'Pass',
+};
+
+// Translate a rule's action, or warn and return undefined so the rule is skipped.
+function resolveCnpAction(action: unknown, ruleLabel: string, warnings: string[]): RuleAction | undefined {
+  const resolved = typeof action === 'string' ? CNP_ACTIONS[action as ClusterNetworkPolicyAction] : undefined;
+  if (!resolved) {
+    const problem = action === undefined || action === null ? 'missing action' : `unknown action "${action}"`;
+    warnings.push(`${ruleLabel}: ${problem} (expected "Accept", "Deny" or "Pass"); rule ignored`);
+  }
+  return resolved;
+}
+
+function normalizeCnpIngressRules(
+  rules: ClusterNetworkPolicyIngressRule[] | undefined,
+  warnings: string[],
+  sourceIndexes: number[],
+): Rule[] {
+  if (!Array.isArray(rules)) return [];
+
+  const result: Rule[] = [];
+  for (const [idx, rule] of rules.entries()) {
+    const action = resolveCnpAction(rule?.action, `Ingress rule ${idx + 1}`, warnings);
+    if (!action) continue;
+    const portGroups = groupCnpProtocols(rule.protocols);
+    for (const [peerIdx, peer] of (Array.isArray(rule.from) ? rule.from : []).entries()) {
+      const source = normalizeCnpPeer(peer, 'ingress', `Ingress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
+      if (!source) continue;
+      for (const group of portGroups) {
+        const nextRule: Rule = {
+          action,
+          source,
+          destination: group.ports.length > 0 ? { ports: group.ports } : undefined,
+        };
+        if (group.protocol) nextRule.protocol = group.protocol;
+        result.push(nextRule);
+        sourceIndexes.push(idx);
+      }
+    }
+  }
+  return result;
+}
+
+function normalizeCnpEgressRules(
+  rules: ClusterNetworkPolicyEgressRule[] | undefined,
+  warnings: string[],
+  sourceIndexes: number[],
+): Rule[] {
+  if (!Array.isArray(rules)) return [];
+
+  const result: Rule[] = [];
+  for (const [idx, rule] of rules.entries()) {
+    const action = resolveCnpAction(rule?.action, `Egress rule ${idx + 1}`, warnings);
+    if (!action) continue;
+    const portGroups = groupCnpProtocols(rule.protocols);
+    for (const [peerIdx, peer] of (Array.isArray(rule.to) ? rule.to : []).entries()) {
+      const peerEntity = normalizeCnpPeer(peer, 'egress', `Egress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
+      if (!peerEntity) continue;
+      for (const group of portGroups) {
+        const nextRule: Rule = {
+          action,
+          destination: group.ports.length > 0 ? { ...peerEntity, ports: group.ports } : peerEntity,
+        };
+        if (group.protocol) nextRule.protocol = group.protocol;
+        result.push(nextRule);
+        sourceIndexes.push(idx);
+      }
+    }
+  }
+  return result;
+}
+
+interface CnpPortGroup {
+  protocol?: 'TCP' | 'UDP' | 'SCTP';
+  ports: Port[];
+}
+
+const CNP_PROTOCOL_FIELDS = [
+  ['tcp', 'TCP'],
+  ['udp', 'UDP'],
+  ['sctp', 'SCTP'],
+] as const;
+
+// Group a rule's `protocols` entries by protocol, in order of first appearance.
+// Entries are ORed, so each group becomes its own Calico-shaped rule: a rule
+// carries at most one protocol. Named ports carry no protocol of their own.
+// No `protocols` at all means a single group matching every protocol and port.
+function groupCnpProtocols(protocols: ClusterNetworkPolicyProtocol[] | undefined): CnpPortGroup[] {
+  if (!Array.isArray(protocols) || protocols.length === 0) return [{ ports: [] }];
+
+  // `allPorts` marks a protocol listed without a destinationPort: it matches
+  // every port of that protocol, so any specific ports alongside it are moot.
+  const groups: Array<CnpPortGroup & { allPorts: boolean }> = [];
+  const groupFor = (protocol: CnpPortGroup['protocol']) => {
+    let group = groups.find(g => g.protocol === protocol);
+    if (!group) {
+      group = { protocol, ports: [], allPorts: false };
+      groups.push(group);
+    }
+    return group;
+  };
+
+  for (const entry of protocols) {
+    if (!entry) continue;
+    if (entry.destinationNamedPort !== undefined) {
+      groupFor(undefined).ports.push(entry.destinationNamedPort);
+      continue;
+    }
+    for (const [field, protocol] of CNP_PROTOCOL_FIELDS) {
+      if (entry[field] === undefined) continue;
+      const group = groupFor(protocol);
+      const port = entry[field]?.destinationPort;
+      if (port?.range) {
+        group.ports.push(`${port.range.start}:${port.range.end}`);
+      } else if (port?.number !== undefined) {
+        group.ports.push(port.number);
+      } else {
+        group.allPorts = true;
+      }
+    }
+  }
+
+  return groups.map(({ protocol, ports, allPorts }) => ({ protocol, ports: allPorts ? [] : ports }));
+}
+
+const CNP_EGRESS_ONLY_PEER_FIELDS = ['networks', 'domainNames', 'nodes'] as const;
+
+// Keep the string entries of a YAML list; a half-typed list has null entries.
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+const CNP_PEER_TYPES = {
+  ingress: 'namespaces, pods',
+  egress: 'namespaces, pods, nodes, networks, domainNames',
+};
+
+// Translate one peer, or warn and return undefined so the peer is skipped.
+// A field left empty in the YAML (`namespaces:` with no value) counts as not set.
+function normalizeCnpPeer(
+  peer: ClusterNetworkPolicyPeer | null | undefined,
+  direction: 'ingress' | 'egress',
+  peerLabel: string,
+  warnings: string[],
+): EntityRule | undefined {
+  if (direction === 'ingress') {
+    const egressOnly = CNP_EGRESS_ONLY_PEER_FIELDS.find(field => peer?.[field] != null);
+    if (egressOnly) {
+      warnings.push(`${peerLabel} uses "${egressOnly}", which is only valid in egress rules; peer ignored`);
+      return undefined;
+    }
+  }
+  if (peer?.pods != null) {
+    // Both selectors are plain (non-optional) label selectors: omitted means empty, which matches everything.
+    return {
+      selector: labelSelectorToExpression(peer.pods.podSelector ?? {}),
+      namespaceSelector: labelSelectorToExpression(peer.pods.namespaceSelector ?? {}),
+    };
+  }
+  if (peer?.networks != null) {
+    return { nets: stringList(peer.networks) };
+  }
+  if (peer?.domainNames != null) {
+    return { domains: stringList(peer.domainNames) };
+  }
+  if (peer?.nodes != null) {
+    return { nodeSelector: labelSelectorToExpression(peer.nodes) };
+  }
+  if (peer?.namespaces != null) {
+    return { namespaceSelector: labelSelectorToExpression(peer.namespaces) };
+  }
+  warnings.push(`${peerLabel} has no peer type (expected one of ${CNP_PEER_TYPES[direction]}); peer ignored`);
+  return undefined;
 }
 
 // Collect all port specs from a K8s rule into a single resolved port/protocol list.

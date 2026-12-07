@@ -16,6 +16,7 @@ import type {
   ClusterNetworkPolicyEgressRule,
   ClusterNetworkPolicyPeer,
   ClusterNetworkPolicyProtocol,
+  ClusterNetworkPolicyPort,
   PolicyKind,
   ResolvedPolicy,
   Rule,
@@ -497,7 +498,7 @@ function normalizeCnpIngressRules(
       warnings.push(`Ingress rule ${idx + 1}: missing "from" peers; rule ignored`);
       continue;
     }
-    const portGroups = groupCnpProtocols(rule.protocols);
+    const portGroups = groupCnpProtocols(rule.protocols, `Ingress rule ${idx + 1}`, warnings);
     for (const [peerIdx, peer] of rule.from.entries()) {
       const source = normalizeCnpPeer(peer, 'ingress', `Ingress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
       if (!source) continue;
@@ -531,10 +532,19 @@ function normalizeCnpEgressRules(
       warnings.push(`Egress rule ${idx + 1}: missing "to" peers; rule ignored`);
       continue;
     }
-    const portGroups = groupCnpProtocols(rule.protocols);
+    const portGroups = groupCnpProtocols(rule.protocols, `Egress rule ${idx + 1}`, warnings);
+    const hasNamedPort = portGroups.some(group => group.protocol === undefined && group.ports.length > 0);
     for (const [peerIdx, peer] of rule.to.entries()) {
-      const peerEntity = normalizeCnpPeer(peer, 'egress', `Egress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
+      const peerLabel = `Egress rule ${idx + 1}: peer ${peerIdx + 1}`;
+      const peerEntity = normalizeCnpPeer(peer, 'egress', peerLabel, warnings);
       if (!peerEntity) continue;
+      // The API rejects these combinations; the rule is still shown as written.
+      if (hasNamedPort && (peerEntity.nets || peerEntity.domains || peerEntity.nodeSelector)) {
+        warnings.push(`${peerLabel} uses "destinationNamedPort", which only applies to pod peers`);
+      }
+      if (peerEntity.domains && action !== 'Allow') {
+        warnings.push(`${peerLabel} "domainNames" is only allowed with action "Accept"`);
+      }
       for (const group of portGroups) {
         const nextRule: Rule = {
           action,
@@ -560,12 +570,48 @@ const CNP_PROTOCOL_FIELDS = [
   ['sctp', 'SCTP'],
 ] as const;
 
+const CNP_PROTOCOL_KEYS: readonly string[] = ['tcp', 'udp', 'sctp', 'destinationNamedPort'];
+
+// Read one protocol's `destinationPort`. Returns 'all' when no port is given,
+// or undefined (after a warning) when the value cannot be read as a port.
+function readCnpPort(value: unknown, path: string, entryLabel: string, warnings: string[]): Port | 'all' | undefined {
+  const ignore = (problem: string) => {
+    warnings.push(`${entryLabel} ${problem}; entry ignored`);
+    return undefined;
+  };
+  if (value === undefined || value === null) return 'all';
+  if (!isMapping(value)) return ignore(`"${path}" is not a mapping`);
+  const port = value as ClusterNetworkPolicyPort;
+  if (port.range != null) {
+    const { start, end } = isMapping(port.range) ? port.range : { start: undefined, end: undefined };
+    if (!Number.isInteger(start) || !Number.isInteger(end)) {
+      return ignore(`"${path}.range" needs numeric "start" and "end"`);
+    }
+    // start > end is reported later by the shared port-range check.
+    if (start === end) warnings.push(`${entryLabel} range start ${start} must be less than end ${end}`);
+    return `${start}:${end}`;
+  }
+  if (port.number !== undefined) {
+    if (!Number.isInteger(port.number)) return ignore(`"${path}.number" is not a port number`);
+    // Ports above 65535 are reported later by the shared port-range check.
+    if (port.number === 0) warnings.push(`${entryLabel} port 0 is not allowed (expected 1–65535)`);
+    return port.number;
+  }
+  return ignore(`"${path}" sets neither "number" nor "range"`);
+}
+
 // Group a rule's `protocols` entries by protocol, in order of first appearance.
 // Entries are ORed, so each group becomes its own Calico-shaped rule: a rule
 // carries at most one protocol. Named ports carry no protocol of their own.
-// No `protocols` at all means a single group matching every protocol and port.
-function groupCnpProtocols(protocols: ClusterNetworkPolicyProtocol[] | undefined): CnpPortGroup[] {
-  if (!Array.isArray(protocols) || protocols.length === 0) return [{ ports: [] }];
+// No `protocols` at all means a single group matching every protocol and port;
+// an empty result means the rule has no usable entries and is skipped.
+function groupCnpProtocols(protocols: unknown, ruleLabel: string, warnings: string[]): CnpPortGroup[] {
+  if (protocols === undefined || protocols === null) return [{ ports: [] }];
+  if (!Array.isArray(protocols)) {
+    warnings.push(`${ruleLabel}: "protocols" is not a list; rule ignored`);
+    return [];
+  }
+  if (protocols.length === 0) return [{ ports: [] }];
 
   // `allPorts` marks a protocol listed without a destinationPort: it matches
   // every port of that protocol, so any specific ports alongside it are moot.
@@ -579,26 +625,54 @@ function groupCnpProtocols(protocols: ClusterNetworkPolicyProtocol[] | undefined
     return group;
   };
 
-  for (const entry of protocols) {
-    if (!entry) continue;
-    if (entry.destinationNamedPort !== undefined) {
-      groupFor(undefined).ports.push(entry.destinationNamedPort);
+  for (const [entryIdx, entry] of protocols.entries()) {
+    const entryLabel = `${ruleLabel}: protocols entry ${entryIdx + 1}`;
+    const ignore = (problem: string) => warnings.push(`${entryLabel} ${problem}; entry ignored`);
+    if (entry === null || entry === undefined || (isMapping(entry) && Object.keys(entry).length === 0)) {
+      ignore('is empty');
       continue;
     }
-    for (const [field, protocol] of CNP_PROTOCOL_FIELDS) {
-      if (entry[field] === undefined) continue;
-      const group = groupFor(protocol);
-      const port = entry[field]?.destinationPort;
-      if (port?.range) {
-        group.ports.push(`${port.range.start}:${port.range.end}`);
-      } else if (port?.number !== undefined) {
-        group.ports.push(port.number);
-      } else {
-        group.allPorts = true;
+    if (!isMapping(entry)) {
+      ignore('is not a mapping');
+      continue;
+    }
+    const unknownField = Object.keys(entry).find(key => !CNP_PROTOCOL_KEYS.includes(key));
+    if (unknownField !== undefined) {
+      ignore(`has unknown field "${unknownField}" (expected "tcp", "udp", "sctp" or "destinationNamedPort")`);
+      continue;
+    }
+    const setFields = Object.keys(entry);
+    if (setFields.length > 1) {
+      warnings.push(`${entryLabel} sets several protocols (${setFields.join(', ')}); only one is allowed`);
+    }
+    const protocol = entry as ClusterNetworkPolicyProtocol;
+    if (protocol.destinationNamedPort !== undefined) {
+      const name = protocol.destinationNamedPort;
+      if (typeof name !== 'string' || name.trim() === '') {
+        ignore('has a "destinationNamedPort" that is not a port name');
+        continue;
       }
+      groupFor(undefined).ports.push(name);
+      continue;
+    }
+    for (const [field, protocolName] of CNP_PROTOCOL_FIELDS) {
+      const value: unknown = protocol[field];
+      if (value === undefined) continue;
+      if (value !== null && !isMapping(value)) {
+        ignore(`"${field}" is not a mapping`);
+        continue;
+      }
+      const port = readCnpPort(value?.destinationPort, `${field}.destinationPort`, entryLabel, warnings);
+      if (port === undefined) continue;
+      const group = groupFor(protocolName);
+      if (port === 'all') group.allPorts = true;
+      else group.ports.push(port);
     }
   }
 
+  if (groups.length === 0) {
+    warnings.push(`${ruleLabel}: no usable "protocols" entries; rule ignored`);
+  }
   return groups.map(({ protocol, ports, allPorts }) => ({ protocol, ports: allPorts ? [] : ports }));
 }
 
@@ -611,9 +685,13 @@ function stringList(value: unknown): string[] {
     : [];
 }
 
+function isMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 // A label selector is a mapping; a string or list in its place is a typo, not an empty selector.
 function isLabelSelector(value: unknown): value is KubernetesLabelSelector {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isMapping(value);
 }
 
 // Peer fields in the order they are checked: the first one set wins.

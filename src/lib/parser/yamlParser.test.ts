@@ -2259,4 +2259,133 @@ spec:
       'spec.subject.pods is not a label selector; shown as applying to every pod',
     ]);
   });
+
+  it('ignores malformed protocol entries with a warning instead of throwing or widening the rule', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-protocols
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Deny
+      to:
+        - namespaces: {}
+      protocols:
+        - destinationNamedPort: null
+        - destinationNamedPort: {name: web}
+        - TCP:
+            destinationPort:
+              number: 22
+        - tcp:
+            destinationPort:
+              Number: 443
+        - tcp:
+            destinationPort:
+              number: null
+        - tcp:
+            destinationPort:
+              number: "abc"
+        - tcp:
+            destinationPort:
+              range:
+                start: 9000
+        - tcp: 443
+        - null
+        - udp:
+            destinationPort:
+              number: 53
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Deny', protocol: 'UDP', destination: { namespaceSelector: 'all()', ports: [53] } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: protocols entry 1 has a "destinationNamedPort" that is not a port name; entry ignored',
+      'Egress rule 1: protocols entry 2 has a "destinationNamedPort" that is not a port name; entry ignored',
+      'Egress rule 1: protocols entry 3 has unknown field "TCP" (expected "tcp", "udp", "sctp" or "destinationNamedPort"); entry ignored',
+      'Egress rule 1: protocols entry 4 "tcp.destinationPort" sets neither "number" nor "range"; entry ignored',
+      'Egress rule 1: protocols entry 5 "tcp.destinationPort.number" is not a port number; entry ignored',
+      'Egress rule 1: protocols entry 6 "tcp.destinationPort.number" is not a port number; entry ignored',
+      'Egress rule 1: protocols entry 7 "tcp.destinationPort.range" needs numeric "start" and "end"; entry ignored',
+      'Egress rule 1: protocols entry 8 "tcp" is not a mapping; entry ignored',
+      'Egress rule 1: protocols entry 9 is empty; entry ignored',
+    ]);
+  });
+
+  it('ignores a rule whose protocols are all unusable or not a list', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: no-protocols
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - namespaces: {}
+      protocols: [{}]
+    - action: Accept
+      to:
+        - namespaces: {}
+      protocols:
+        tcp: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toEqual([]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: protocols entry 1 is empty; entry ignored',
+      'Egress rule 1: no usable "protocols" entries; rule ignored',
+      'Egress rule 2: "protocols" is not a list; rule ignored',
+    ]);
+  });
+
+  it('warns about port values and combinations the API rejects', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: port-rules
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Deny
+      to:
+        - networks: [10.0.0.0/8]
+        - domainNames: [example.com]
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 0
+        - tcp:
+            destinationPort:
+              range:
+                start: 9000
+                end: 9000
+        - destinationNamedPort: http
+        - {udp: {}, sctp: {}}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toHaveLength(8);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: protocols entry 1 port 0 is not allowed (expected 1–65535)',
+      'Egress rule 1: protocols entry 2 range start 9000 must be less than end 9000',
+      'Egress rule 1: protocols entry 4 sets several protocols (udp, sctp); only one is allowed',
+      'Egress rule 1: peer 1 uses "destinationNamedPort", which only applies to pod peers',
+      'Egress rule 1: peer 2 uses "destinationNamedPort", which only applies to pod peers',
+      'Egress rule 1: peer 2 "domainNames" is only allowed with action "Accept"',
+    ]);
+  });
 });

@@ -23,7 +23,7 @@ This project is a free alternative. Load your Calico or Kubernetes NetworkPolicy
 - **Supported resources**:
   - **Calico** `projectcalico.org/v3`: `NetworkPolicy`, `GlobalNetworkPolicy` (full existing support)
   - **Kubernetes** `networking.k8s.io/v1`: `NetworkPolicy` (pod/namespace selectors, `ipBlock` with `except`, named ports, `endPort`, policyTypes defaults)
-  - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers)
+  - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers; node and domain-name peers are experimental upstream, not converted by Calico 3.32, and not evaluated by the access tester)
 - **Samples**: Built-in examples for Calico policies, Kubernetes NetworkPolicy and ClusterNetworkPolicy.
 - **Privacy**: No backend. No data sent anywhere.
 
@@ -198,17 +198,17 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 
 ## Testing
 
-409 tests across ten files.
+430 tests across ten files.
 
 | File | Tests | Covers |
 |------|-------|--------|
-| `yamlParser.test.ts` | 88 | Parsing, validation, Calico + Kubernetes + ClusterNetworkPolicy fields |
-| `yamlLineMapper.test.ts` | 9 | Line ranges for editor highlighting |
-| `policyToGraph.test.ts` | 92 | Rule groups, edges, inferred statuses, defaults |
-| `policyExplainer.test.ts` | 54 | Text sections, port names, rule descriptions |
+| `yamlParser.test.ts` | 97 | Parsing, validation, Calico + Kubernetes + ClusterNetworkPolicy fields |
+| `yamlLineMapper.test.ts` | 10 | Line ranges for editor highlighting |
+| `policyToGraph.test.ts` | 98 | Rule groups, edges, inferred statuses, defaults |
+| `policyExplainer.test.ts` | 55 | Text sections, port names, rule descriptions |
 | `selectorParser.test.ts` | 37 | Calico selector expression parsing and evaluation |
 | `ruleMatcher.test.ts` | 37 | Rule matching against traffic specifications |
-| `accessTester.test.ts` | 21 | End-to-end access verdict evaluation |
+| `accessTester.test.ts` | 25 | End-to-end access verdict evaluation |
 | `k8sSelector.test.ts` | 10 | Kubernetes label selector normalization |
 | `ipUtils.test.ts` | 23 | CIDR containment, private range coverage, port/CIDR validation |
 | `samples.test.ts` | 38 | Built-in samples parse without errors or warnings |

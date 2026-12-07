@@ -788,7 +788,7 @@ spec:
   {
     id: 'cnp-admin-cluster-guardrails',
     name: 'cnp-admin-cluster-guardrails',
-    description: 'Admin-tier guardrails: always allow DNS and monitoring, block cloud metadata, pass the rest on to NetworkPolicies.',
+    description: 'Admin-tier guardrails: always allow DNS and monitoring, block cloud metadata, and pass other ingress from pods on to NetworkPolicies.',
     category: 'Kubernetes ClusterNetworkPolicy',
     yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy
@@ -811,7 +811,9 @@ spec:
         - tcp:
             destinationPort:
               number: 9090
-    # Everything else is decided by namespace NetworkPolicies
+    # Other ingress from pods is decided by namespace NetworkPolicies.
+    # Traffic from outside the pod network matches no rule here and is
+    # also left to later policies.
     - name: delegate-to-namespaces
       action: Pass
       from:
@@ -845,7 +847,7 @@ spec:
   {
     id: 'cnp-admin-restrict-tenant-egress',
     name: 'cnp-admin-restrict-tenant-egress',
-    description: 'Admin-tier egress lockdown for tenant pods: approved domains and the API server only.',
+    description: 'Admin-tier egress lockdown for tenant pods: approved domains and the API server only; all other IPv4 egress, in-cluster included, is denied. Uses the experimental domainNames and nodes peers.',
     category: 'Kubernetes ClusterNetworkPolicy',
     yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy
@@ -863,7 +865,7 @@ spec:
         matchLabels:
           app: batch-worker
   egress:
-    # Approved external services, by domain name
+    # Approved external services, by domain name (experimental peer)
     - name: allow-approved-domains
       action: Accept
       to:
@@ -874,7 +876,7 @@ spec:
         - tcp:
             destinationPort:
               number: 443
-    # The Kubernetes API server on control-plane nodes
+    # The Kubernetes API server on control-plane nodes (experimental peer)
     - name: allow-api-server
       action: Accept
       to:
@@ -885,7 +887,8 @@ spec:
         - tcp:
             destinationPort:
               number: 6443
-    # No other traffic may leave the cluster
+    # Deny all other IPv4 egress, including to pods in the cluster.
+    # DNS still works: cluster-guardrails accepts it at a lower priority.
     - name: deny-internet
       action: Deny
       to:
@@ -895,7 +898,7 @@ spec:
   {
     id: 'cnp-baseline-default-deny',
     name: 'cnp-baseline-default-deny',
-    description: 'Baseline-tier default: deny cross-namespace ingress unless a NetworkPolicy allows it.',
+    description: 'Baseline-tier default: deny ingress from pods in any namespace, including the same one, unless a NetworkPolicy allows it.',
     category: 'Kubernetes ClusterNetworkPolicy',
     yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy

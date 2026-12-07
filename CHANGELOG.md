@@ -10,14 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Kubernetes `ClusterNetworkPolicy` support** (`policy.networking.k8s.io/v1alpha2`). The parser reads `tier` (`Admin` / `Baseline`), `priority`, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, protocol ports and port ranges, and namespace, pod, node, network and domain-name peers.
   - **Graph:** the policy node shows cluster scope with tier and priority; domain-name peers appear under Outside Cluster and node peers under In Cluster; Pass-only groups get a blue edge.
-  - **Pass defaults:** a ClusterNetworkPolicy has no implicit deny. Unmatched traffic is shown as passed to later policies and tiers in the graph, the explanation and the access tester.
+  - **Pass defaults:** a ClusterNetworkPolicy has no implicit deny. Unmatched traffic, and a whole direction the policy has no rules for, are shown as passed to later policies and tiers in the graph, the explanation and the access tester.
   - **Explanation:** describes the tier's place in the evaluation order (Admin → NetworkPolicy → Baseline), the priority, and domain-name and node peers.
   - **Access tester:** returns a passed verdict when no rule matches; domain-name and node peers are reported as indeterminate.
   - **Samples:** three ClusterNetworkPolicy examples (Admin guardrails, restricted tenant egress, Baseline default deny).
+  - **Experimental peers:** `domainNames` and `nodes` peers are experimental in the ClusterNetworkPolicy API, and Calico 3.32 does not convert them. The app shows them but cannot evaluate them.
 
 ### Changed
 
 - Rules that select only by namespace now read "all pods in namespaces matching: …" in the explanation, for Calico policies as well.
+- The access tester's pass verdict reads **PASSED ON**: traffic can be passed on to later policies in the same tier, not only to the next tier.
+- The access tester returns **Unknown** when a rule it could not evaluate would decide the traffic differently from the reported verdict. This also applies to Calico policies.
+- The inferred cluster and DNS statuses count a rule whose peer selects every pod in every namespace (`namespaceSelector: all()`) as cluster-wide, and a port-53 rule counts as DNS only for TCP, UDP or no protocol.
 
 ## [0.9.2] - 2026-07-03
 

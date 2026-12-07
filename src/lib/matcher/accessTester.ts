@@ -119,7 +119,19 @@ export function testAccess(
     }
   }
 
-  // No rule matched — apply the default
+  // No rule matched. A ClusterNetworkPolicy has no implicit deny: the traffic
+  // is left to later policies and tiers.
+  if (baseDefault === 'pass') {
+    return {
+      verdict: 'passed',
+      reason: 'No rule matched — traffic is left to later policies and tiers',
+      trace,
+      decisiveRuleIndex: null,
+      appliedDefault: true,
+    };
+  }
+
+  // Otherwise apply the default
   const effectiveDefault = baseDefault === 'allow' ? 'allowed' : 'denied';
   const defaultLabel = baseDefault === 'allow'
     ? 'This direction is not explicitly managed — traffic is allowed by default'

@@ -283,4 +283,66 @@ describe('testAccess', () => {
       expect(result.verdict).toBe('allowed');
     });
   });
+
+  // --- ClusterNetworkPolicy: no implicit deny ---
+  describe('pass default', () => {
+    it('passes traffic no rule matches on to later policies and tiers', () => {
+      const policy = makePolicy({
+        types: ['Ingress'],
+        ingressDefault: 'pass',
+        ingressRules: [
+          { action: 'Deny', source: { nets: ['10.0.0.0/8'] } },
+        ],
+      });
+      const result = testAccess(policy, 'ingress', { ip: '192.168.1.1' });
+      expect(result.verdict).toBe('passed');
+      expect(result.reason).toBe('No rule matched — traffic is left to later policies and tiers');
+      expect(result.appliedDefault).toBe(true);
+      expect(result.decisiveRuleIndex).toBeNull();
+    });
+  });
+
+  // --- ClusterNetworkPolicy peers the tester cannot resolve ---
+  describe('domain and node peers', () => {
+    it('does not treat a domain-name rule as matching every destination', () => {
+      const policy = makePolicy({
+        types: ['Egress'],
+        egressDefault: 'pass',
+        egressRules: [
+          { action: 'Deny', destination: { domains: ['*.example.com'] } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '8.8.8.8' });
+      expect(result.verdict).toBe('passed');
+      expect(result.trace[0].matchResult.indeterminate).toBe(true);
+      expect(result.trace[0].matchResult.details).toEqual([
+        {
+          field: 'domains',
+          matched: false,
+          indeterminate: true,
+          reason: 'Rule targets domains *.example.com (domain name matching not supported)',
+        },
+      ]);
+    });
+
+    it('does not treat a node-selector rule as matching every destination', () => {
+      const policy = makePolicy({
+        types: ['Egress'],
+        egressDefault: 'pass',
+        egressRules: [
+          { action: 'Allow', destination: { nodeSelector: "role == 'control-plane'" } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '10.0.0.5' });
+      expect(result.verdict).toBe('passed');
+      expect(result.trace[0].matchResult.details).toEqual([
+        {
+          field: 'nodeSelector',
+          matched: false,
+          indeterminate: true,
+          reason: "Rule targets nodes matching role == 'control-plane' (node matching not supported)",
+        },
+      ]);
+    });
+  });
 });

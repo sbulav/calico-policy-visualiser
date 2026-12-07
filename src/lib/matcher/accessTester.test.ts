@@ -328,7 +328,7 @@ describe('testAccess', () => {
         ],
       });
       const result = testAccess(policy, 'egress', { ip: '8.8.8.8' });
-      expect(result.verdict).toBe('passed');
+      expect(result.verdict).toBe('unknown');
       expect(result.trace[0].matchResult.indeterminate).toBe(true);
       expect(result.trace[0].matchResult.details).toEqual([
         {
@@ -349,7 +349,7 @@ describe('testAccess', () => {
         ],
       });
       const result = testAccess(policy, 'egress', { ip: '10.0.0.5' });
-      expect(result.verdict).toBe('passed');
+      expect(result.verdict).toBe('unknown');
       expect(result.trace[0].matchResult.details).toEqual([
         {
           field: 'nodeSelector',
@@ -358,6 +358,54 @@ describe('testAccess', () => {
           reason: "Rule targets nodes matching role == 'control-plane' (node matching not supported)",
         },
       ]);
+    });
+  });
+
+  // --- Rules the tester cannot evaluate ---
+  describe('indeterminate rules', () => {
+    it('reports unknown when an unevaluable rule would allow traffic a later rule denies', () => {
+      const policy = makePolicy({
+        types: ['Egress'],
+        egressDefault: 'pass',
+        egressRules: [
+          { action: 'Allow', destination: { domains: ['api.example.com'] } },
+          { action: 'Deny', destination: { nets: ['0.0.0.0/0'] } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '8.8.8.8' });
+      expect(result.verdict).toBe('unknown');
+      expect(result.reason).toBe(
+        'Rule #1 could not be evaluated and would allow this traffic if it matches; otherwise: '
+        + 'Denied by rule #2: All constraints matched',
+      );
+      expect(result.appliedDefault).toBe(false);
+    });
+
+    it('keeps the verdict when an unevaluable rule would decide the same way', () => {
+      const policy = makePolicy({
+        types: ['Egress'],
+        egressDefault: 'pass',
+        egressRules: [
+          { action: 'Deny', destination: { domains: ['api.example.com'] } },
+          { action: 'Deny', destination: { nets: ['0.0.0.0/0'] } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '8.8.8.8' });
+      expect(result.verdict).toBe('denied');
+      expect(result.decisiveRuleIndex).toBe(1);
+    });
+
+    it('ignores an unevaluable Log rule, which decides nothing', () => {
+      const policy = makePolicy({
+        types: ['Egress'],
+        egressDefault: 'pass',
+        egressRules: [
+          { action: 'Log', destination: { domains: ['api.example.com'] } },
+          { action: 'Deny', destination: { nets: ['0.0.0.0/0'] } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '8.8.8.8' });
+      expect(result.verdict).toBe('denied');
     });
   });
 });

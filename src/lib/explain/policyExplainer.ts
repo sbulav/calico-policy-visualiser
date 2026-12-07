@@ -1,7 +1,20 @@
-import type { ResolvedPolicy, Rule } from '../../types/calico';
+import type { PolicyDefault, PolicySource, ResolvedPolicy, Rule } from '../../types/calico';
 import { inferClusterStatuses, inferNamespaceStatuses, computeEffectiveDefault, hasDenyBeforeCatchAll } from '../transform/policyToGraph';
 import { getRuleEntities, summarizeNets, formatPortWithWellKnown, type RuleDirection } from '../ruleDescription';
 import { formatPort } from '../formatPort';
+
+const SOURCE_LABELS: Record<PolicySource, string> = {
+  calico: 'Calico projectcalico.org/v3',
+  kubernetes: 'Kubernetes networking.k8s.io/v1',
+  clusterNetworkPolicy: 'Kubernetes policy.networking.k8s.io/v1alpha2',
+};
+
+// Where each ClusterNetworkPolicy tier sits relative to NetworkPolicy, and the
+// Calico tier it is implemented in.
+const CLUSTER_POLICY_TIER_NOTES: Record<string, string | undefined> = {
+  Admin: 'evaluated before NetworkPolicy; Calico tier kube-admin',
+  Baseline: 'evaluated after NetworkPolicy; Calico tier kube-baseline',
+};
 
 function describeProtocol(protocol?: string | number): string {
   if (!protocol) return 'any protocol';
@@ -38,12 +51,27 @@ function describeRule(rule: Rule, direction: RuleDirection): string {
     parts.push(`${dir} ${summarizeNets(entity.nets, 'CIDR ranges')}`);
   }
 
+  if (entity?.domains && entity.domains.length > 0) {
+    const dir = direction === 'ingress' ? 'from' : 'to';
+    parts.push(`${dir} domains: ${entity.domains.join(', ')}`);
+  }
+
+  if (entity?.nodeSelector) {
+    const dir = direction === 'ingress' ? 'from' : 'to';
+    parts.push(`${dir} nodes matching: ${entity.nodeSelector}`);
+  }
+
   if (entity?.selector) {
     const dir = direction === 'ingress' ? 'from' : 'to';
     parts.push(`${dir} pods matching: ${entity.selector}`);
   }
 
-  if (entity?.namespaceSelector) {
+  // A namespace selector on its own selects every pod in those namespaces.
+  const namespacesOnly = !!entity?.namespaceSelector && !entity.selector && !entity.serviceAccounts;
+  if (namespacesOnly) {
+    const dir = direction === 'ingress' ? 'from' : 'to';
+    parts.push(`${dir} all pods in namespaces matching: ${entity.namespaceSelector}`);
+  } else if (entity?.namespaceSelector) {
     parts.push(`in namespaces matching: ${entity.namespaceSelector}`);
   }
 
@@ -75,7 +103,7 @@ function describeRule(rule: Rule, direction: RuleDirection): string {
   }
 
   // If no source/dest specified at all
-  if (!entity || (!entity.nets && !entity.selector && !entity.services && !entity.serviceAccounts)) {
+  if (!entity || (!entity.nets && !entity.selector && !entity.services && !entity.serviceAccounts && !entity.domains && !entity.nodeSelector && !namespacesOnly)) {
     const dir = direction === 'ingress' ? 'from any source' : 'to any destination';
     parts.push(dir);
   }
@@ -99,6 +127,42 @@ function describeRule(rule: Rule, direction: RuleDirection): string {
   return parts.join(' ');
 }
 
+// What happens to traffic in a managed direction that no rule decides.
+function describeDefault(rules: Rule[], direction: RuleDirection, baseDefault: PolicyDefault): string {
+  const label = direction === 'ingress' ? 'Ingress' : 'Egress';
+  const effective = computeEffectiveDefault(rules, direction, baseDefault);
+
+  if (effective === 'pass') {
+    return `${label} default: PASS (${direction} traffic not matched by a rule is left to later policies and tiers)`;
+  }
+  if (effective === 'allow' && baseDefault === 'deny') {
+    return `${label} effective default: ALLOW (catch-all allow rule overrides the implicit deny)`;
+  }
+  if (effective === 'deny' && hasDenyBeforeCatchAll(rules, direction)) {
+    return `${label} default: DENY (deny rules restrict traffic before the catch-all allow)`;
+  }
+  if (baseDefault === 'pass') {
+    // No implicit deny to fall back on: only a catch-all rule gets here.
+    const verdict = effective === 'allow' ? 'ALLOW' : 'DENY';
+    return `${label} effective default: ${verdict} (catch-all ${effective} rule decides all remaining ${direction} traffic)`;
+  }
+  return `${label} default: DENY (all ${direction} traffic not matched by a rule is denied)`;
+}
+
+type InferredStatus = ReturnType<typeof inferClusterStatuses>[number];
+
+const INFERRED_STATE_TEXT: Record<InferredStatus['state'], { icon: string; label: string }> = {
+  allowed: { icon: '[+]', label: 'Allowed' },
+  denied: { icon: '[x]', label: 'Denied' },
+  uncertain: { icon: '[?]', label: 'Likely' },
+  passed: { icon: '[~]', label: 'Passed' },
+};
+
+function describeInferredStatus(status: InferredStatus): string {
+  const { icon, label } = INFERRED_STATE_TEXT[status.state];
+  return `${icon} ${status.label}: ${label} — ${status.reason}`;
+}
+
 export interface ExplanationSection {
   title: string;
   items: string[];
@@ -115,9 +179,16 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
   if (policy.namespace) {
     overviewItems.push(`Namespace: ${policy.namespace}`);
   }
-  overviewItems.push(`Source: ${policy.policySource === 'calico' ? 'Calico projectcalico.org/v3' : 'Kubernetes networking.k8s.io/v1'}`);
+  overviewItems.push(`Source: ${SOURCE_LABELS[policy.policySource]}`);
   if (policy.policySource === 'calico') {
     overviewItems.push(`Tier: ${policy.tier}`);
+  }
+  if (policy.policySource === 'clusterNetworkPolicy') {
+    const tierNote = CLUSTER_POLICY_TIER_NOTES[policy.tier];
+    overviewItems.push(tierNote ? `Tier: ${policy.tier} (${tierNote})` : `Tier: ${policy.tier}`);
+    if (policy.order !== undefined) {
+      overviewItems.push(`Priority: ${policy.order} (lower values are evaluated first within the tier)`);
+    }
   }
   if (policy.policySource === 'calico' && policy.order !== undefined) {
     overviewItems.push(`Order: ${policy.order} (${policy.order < 100 ? 'high priority' : policy.order > 5000 ? 'low priority' : 'medium priority'})`);
@@ -179,31 +250,14 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
   } // end if (policy.policySource === 'calico')
 
   // Defaults — show implicit deny behavior for managed directions.
-  const defaultItems: string[] = [];
-  if (policy.types.includes('Ingress')) {
-    const effectiveIngress = computeEffectiveDefault(policy.ingressRules, 'ingress', policy.ingressDefault);
-    if (effectiveIngress === 'allow' && policy.ingressDefault === 'deny') {
-      defaultItems.push(`Ingress effective default: ALLOW (catch-all allow rule overrides the implicit deny)`);
-    } else if (effectiveIngress === 'deny' && hasDenyBeforeCatchAll(policy.ingressRules, 'ingress')) {
-      defaultItems.push(`Ingress default: DENY (deny rules restrict traffic before the catch-all allow)`);
-    } else {
-      defaultItems.push(`Ingress default: DENY (all ingress traffic not matched by a rule is denied)`);
-    }
-  } else {
-    defaultItems.push(`Ingress: Not managed by this policy`);
-  }
-  if (policy.types.includes('Egress')) {
-    const effectiveEgress = computeEffectiveDefault(policy.egressRules, 'egress', policy.egressDefault);
-    if (effectiveEgress === 'allow' && policy.egressDefault === 'deny') {
-      defaultItems.push(`Egress effective default: ALLOW (catch-all allow rule overrides the implicit deny)`);
-    } else if (effectiveEgress === 'deny' && hasDenyBeforeCatchAll(policy.egressRules, 'egress')) {
-      defaultItems.push(`Egress default: DENY (deny rules restrict traffic before the catch-all allow)`);
-    } else {
-      defaultItems.push(`Egress default: DENY (all egress traffic not matched by a rule is denied)`);
-    }
-  } else {
-    defaultItems.push(`Egress: Not managed by this policy`);
-  }
+  const defaultItems: string[] = [
+    policy.types.includes('Ingress')
+      ? describeDefault(policy.ingressRules, 'ingress', policy.ingressDefault)
+      : 'Ingress: Not managed by this policy',
+    policy.types.includes('Egress')
+      ? describeDefault(policy.egressRules, 'egress', policy.egressDefault)
+      : 'Egress: Not managed by this policy',
+  ];
   sections.push({
     title: 'Default Behavior',
     items: defaultItems,
@@ -216,12 +270,10 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
 
     // Append inferred statuses
     const nsStatuses = inferNamespaceStatuses(policy.ingressRules, 'ingress', policy.namespace);
-    const clusterStatuses = inferClusterStatuses(policy.ingressRules, 'ingress');
+    const clusterStatuses = inferClusterStatuses(policy.ingressRules, 'ingress', policy.ingressDefault);
     ingressItems.push('---');
     for (const status of [...nsStatuses, ...clusterStatuses]) {
-      const icon = status.state === 'allowed' ? '[+]' : status.state === 'denied' ? '[x]' : '[?]';
-      const label = status.state === 'allowed' ? 'Allowed' : status.state === 'denied' ? 'Denied' : 'Likely';
-      ingressItems.push(`${icon} ${status.label}: ${label} — ${status.reason}`);
+      ingressItems.push(describeInferredStatus(status));
     }
 
     sections.push({
@@ -243,12 +295,10 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
 
     // Append inferred statuses
     const nsStatuses = inferNamespaceStatuses(policy.egressRules, 'egress', policy.namespace);
-    const clusterStatuses = inferClusterStatuses(policy.egressRules, 'egress');
+    const clusterStatuses = inferClusterStatuses(policy.egressRules, 'egress', policy.egressDefault);
     egressItems.push('---');
     for (const status of [...nsStatuses, ...clusterStatuses]) {
-      const icon = status.state === 'allowed' ? '[+]' : status.state === 'denied' ? '[x]' : '[?]';
-      const label = status.state === 'allowed' ? 'Allowed' : status.state === 'denied' ? 'Denied' : 'Likely';
-      egressItems.push(`${icon} ${status.label}: ${label} — ${status.reason}`);
+      egressItems.push(describeInferredStatus(status));
     }
 
     sections.push({

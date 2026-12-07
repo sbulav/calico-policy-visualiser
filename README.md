@@ -16,14 +16,15 @@ This project is a free alternative. Load your Calico or Kubernetes NetworkPolicy
 
 - **Three panels**: YAML editor, graph visualization, explanation text. They sync on hover and selection.
 - **YAML editor**: Editable CodeMirror editor with syntax highlighting. Edit the YAML directly and the graph and explanation update live (debounced at 400 ms). While the YAML is mid-edit and temporarily invalid, the last valid visualization stays on screen and an error banner shows the parse issue. Hover a rule in the graph to highlight the matching YAML lines and scroll to them.
-- **Graph**: React Flow canvas. Central policy node connects to six rule categories (three for ingress, three for egress). Edges show action colors: green for Allow, red for Deny, amber for Log or mixed.
+- **Graph**: React Flow canvas. Central policy node connects to six rule categories (three for ingress, three for egress). Edges show action colors: green for Allow, red for Deny, amber for Log or mixed, blue for Pass.
 - **Rule groups**: Outside Cluster (CIDRs), In Namespace (pod selectors), In Cluster (cross-namespace). Each has rule cards with ports, selectors, services, and negation fields.
-- **Inferred access**: Graph shows if Kubernetes DNS, any pod in namespace, or everything in cluster is allowed, denied, or uncertain. Defaults start as deny but catch-all rules override.
+- **Inferred access**: Graph shows if Kubernetes DNS, any pod in namespace, or everything in cluster is allowed, denied, or uncertain. Defaults start as deny but catch-all rules override. A ClusterNetworkPolicy has no implicit deny, so unmatched traffic shows as passed to later policies and tiers.
 - **Explanation**: Bottom panel with policy details, flag descriptions (doNotTrack, preDNAT, applyOnForward), effective defaults, and per-rule text. Recognizes 20 well-known ports like Redis (6379), K8s API (6443), PostgreSQL (5432).
 - **Supported resources**:
   - **Calico** `projectcalico.org/v3`: `NetworkPolicy`, `GlobalNetworkPolicy` (full existing support)
   - **Kubernetes** `networking.k8s.io/v1`: `NetworkPolicy` (pod/namespace selectors, `ipBlock` with `except`, named ports, `endPort`, policyTypes defaults)
-- **Samples**: Built-in examples for both Calico and Kubernetes NetworkPolicy.
+  - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers)
+- **Samples**: Built-in examples for Calico policies, Kubernetes NetworkPolicy and ClusterNetworkPolicy.
 - **Privacy**: No backend. No data sent anywhere.
 
 ## Quick start
@@ -82,8 +83,9 @@ Load a sample or import YAML. Hover rules in the graph. Read the explanation.
 
 Click **Import YAML** in the toolbar and pick a `.yaml` or `.yml` file with:
 
-- Calico `NetworkPolicy` / `GlobalNetworkPolicy` (`projectcalico.org/v3`), or
-- Kubernetes `NetworkPolicy` (`networking.k8s.io/v1`)
+- Calico `NetworkPolicy` / `GlobalNetworkPolicy` (`projectcalico.org/v3`),
+- Kubernetes `NetworkPolicy` (`networking.k8s.io/v1`), or
+- Kubernetes `ClusterNetworkPolicy` (`policy.networking.k8s.io/v1alpha2`)
 
 Or use one of the sample buttons to load a built-in example. You can also type or paste YAML directly into the editor — the visualization updates as you type.
 
@@ -196,19 +198,20 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 
 ## Testing
 
-329 tests across nine files.
+409 tests across ten files.
 
 | File | Tests | Covers |
 |------|-------|--------|
-| `yamlParser.test.ts` | 63 | Parsing, validation, Calico + Kubernetes fields |
+| `yamlParser.test.ts` | 88 | Parsing, validation, Calico + Kubernetes + ClusterNetworkPolicy fields |
 | `yamlLineMapper.test.ts` | 9 | Line ranges for editor highlighting |
-| `policyToGraph.test.ts` | 85 | Rule groups, edges, inferred statuses, defaults |
-| `policyExplainer.test.ts` | 47 | Text sections, port names, rule descriptions |
+| `policyToGraph.test.ts` | 92 | Rule groups, edges, inferred statuses, defaults |
+| `policyExplainer.test.ts` | 54 | Text sections, port names, rule descriptions |
 | `selectorParser.test.ts` | 37 | Calico selector expression parsing and evaluation |
 | `ruleMatcher.test.ts` | 37 | Rule matching against traffic specifications |
-| `accessTester.test.ts` | 18 | End-to-end access verdict evaluation |
+| `accessTester.test.ts` | 21 | End-to-end access verdict evaluation |
 | `k8sSelector.test.ts` | 10 | Kubernetes label selector normalization |
 | `ipUtils.test.ts` | 23 | CIDR containment, private range coverage, port/CIDR validation |
+| `samples.test.ts` | 38 | Built-in samples parse without errors or warnings |
 
 ```sh
 npm run test                                          # all tests

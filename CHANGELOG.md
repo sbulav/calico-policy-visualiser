@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **Kubernetes `ClusterNetworkPolicy` support** (`policy.networking.k8s.io/v1alpha2`). The parser reads `tier` (`Admin` / `Baseline`), `priority`, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, protocol ports and port ranges, and namespace, pod, node, network and domain-name peers.
+  - **Graph:** the policy node shows cluster scope with tier and priority; domain-name peers appear under Outside Cluster and node peers under In Cluster; Pass-only groups get a blue edge.
+  - **Pass defaults:** a ClusterNetworkPolicy has no implicit deny. Unmatched traffic is shown as passed to later policies and tiers in the graph, the explanation and the access tester.
+  - **Explanation:** describes the tier's place in the evaluation order (Admin → NetworkPolicy → Baseline), the priority, and domain-name and node peers.
+  - **Access tester:** returns a passed verdict when no rule matches; domain-name and node peers are reported as indeterminate.
+  - **Samples:** three ClusterNetworkPolicy examples (Admin guardrails, restricted tenant egress, Baseline default deny).
+
+### Changed
+
+- Rules that select only by namespace now read "all pods in namespaces matching: …" in the explanation, for Calico policies as well.
+
 ## [0.9.2] - 2026-07-03
 
 ### Security

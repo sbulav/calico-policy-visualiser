@@ -5,6 +5,7 @@ import { createTheme } from '@uiw/codemirror-themes';
 import { tags as t } from '@lezer/highlight';
 import { StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
+
 import { usePolicyState } from '../../context/usePolicyContext';
 
 const darkTheme = createTheme({
@@ -16,8 +17,8 @@ const darkTheme = createTheme({
     selection: '#6366f140',
     selectionMatch: '#6366f120',
     gutterBackground: '#1e293b',
-    gutterForeground: '#475569',
-    gutterActiveForeground: '#94a3b8',
+    gutterForeground: '#94a3b8',
+    gutterActiveForeground: '#e2e8f0',
     gutterBorder: '#334155',
     lineHighlight: '#1e293b50',
   },
@@ -28,9 +29,9 @@ const darkTheme = createTheme({
     { tag: t.bool, color: '#f472b6' },
     { tag: t.null, color: '#94a3b8' },
     { tag: t.propertyName, color: '#67e8f9' },
-    { tag: t.comment, color: '#475569' },
+    { tag: t.comment, color: '#94a3b8', fontStyle: 'italic' },
     { tag: t.operator, color: '#94a3b8' },
-    { tag: t.punctuation, color: '#64748b' },
+    { tag: t.punctuation, color: '#94a3b8' },
     { tag: t.meta, color: '#818cf8' },
     { tag: t.atom, color: '#f472b6' },
   ],
@@ -72,6 +73,11 @@ const highlightField = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
+
+// Gives the editable content area an accessible name.
+const EDITOR_LABEL = EditorView.contentAttributes.of({ 'aria-label': 'Policy YAML' });
+
+const PLACEHOLDER = 'Paste or type a Calico or Kubernetes policy in YAML, or use Import YAML or Examples.';
 
 type YamlViewerProps = {
   onYamlChange: (value: string) => void;
@@ -119,47 +125,43 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
   }, [state.highlightedLines]);
 
   // Combine extensions: YAML language + highlight field
-  const extensions = useMemo(() => [yaml(), highlightField], []);
+  const extensions = useMemo(() => [yaml(), highlightField, EDITOR_LABEL], []);
 
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between px-3 py-2 border-b border-slate-700 bg-slate-800/50">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
           </svg>
-          <span className="text-xs font-semibold text-slate-300">YAML</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono">editable</span>
+          <h2 className="text-xs font-semibold text-slate-300">YAML</h2>
+          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono">editable</span>
         </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        {state.yamlContent ? (
-          <CodeMirror
-            value={state.yamlContent}
-            height="100%"
-            extensions={extensions}
-            theme={darkTheme}
-            onChange={handleChange}
-            onCreateEditor={handleCreateEditor}
-            basicSetup={{
-              lineNumbers: true,
-              highlightActiveLineGutter: true,
-              highlightActiveLine: true,
-              foldGutter: true,
-            }}
-          />
-        ) : (
-          <div className="flex items-center justify-center h-full text-slate-500">
-            <p className="text-xs">No policy loaded</p>
-          </div>
-        )}
+        {/* Always mounted: clearing the text must not unmount the editor and drop focus. */}
+        <CodeMirror
+          value={state.yamlContent}
+          height="100%"
+          extensions={extensions}
+          theme={darkTheme}
+          placeholder={PLACEHOLDER}
+          onChange={handleChange}
+          onCreateEditor={handleCreateEditor}
+          basicSetup={{
+            lineNumbers: true,
+            highlightActiveLineGutter: true,
+            highlightActiveLine: true,
+            foldGutter: true,
+          }}
+        />
       </div>
 
       {state.parseWarnings.length > 0 && (
         <div className="px-3 py-2 bg-amber-500/10 border-t border-amber-500/30">
           <div className="flex items-start gap-2">
-            <svg className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86l-8.6 14.86A1 1 0 002.56 20h18.88a1 1 0 00.87-1.28l-8.6-14.86a1 1 0 00-1.72 0z" />
             </svg>
             <div className="space-y-0.5">
@@ -174,7 +176,7 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
       {state.parseError && (
         <div className="px-3 py-2 bg-red-500/10 border-t border-red-500/30">
           <div className="flex items-center gap-2">
-            <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span className="text-xs text-red-300">{state.parseError}</span>

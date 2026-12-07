@@ -19,10 +19,19 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: app
-          image: ghcr.io/sbulav/calico-policy-visualiser:latest
+          # Pin a release tag so rollouts are reproducible; bump it on upgrade.
+          image: ghcr.io/sbulav/calico-policy-visualiser:0.11.0
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 8080
@@ -45,6 +54,18 @@ spec:
             limits:
               cpu: 100m
               memory: 128Mi
+          # nginx writes temp files under /var/cache/nginx and its pid to /tmp.
+          # Logs go to stdout/stderr through the image's symlinks in /var/log/nginx.
+          volumeMounts:
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

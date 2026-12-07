@@ -65,7 +65,7 @@ function PolicyEdgeComponent({
       {labelText && (
         <EdgeLabelRenderer>
           <div
-            className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold border backdrop-blur-sm whitespace-nowrap"
+            className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold border backdrop-blur-sm whitespace-nowrap"
             style={{
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,

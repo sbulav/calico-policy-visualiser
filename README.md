@@ -25,7 +25,7 @@ This project is a free alternative. Load your Calico or Kubernetes NetworkPolicy
   - **Kubernetes** `networking.k8s.io/v1`: `NetworkPolicy` (pod/namespace selectors, `ipBlock` with `except`, named ports, `endPort`, policyTypes defaults)
   - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers; node and domain-name peers are experimental upstream, not converted by Calico 3.32, and not evaluated by the access tester)
 - **Samples**: Built-in examples for Calico policies, Kubernetes NetworkPolicy and ClusterNetworkPolicy.
-- **Privacy**: No backend. No data sent anywhere.
+- **Privacy**: No backend. Policies stay in the browser, with two exceptions: `?url=` fetches the URL you confirm, and a `?policy=` query link sends the policy to the hosting server as part of the request (and possibly its logs). Share links use `#policy=`, which stays in the browser.
 
 ## Quick start
 
@@ -48,7 +48,7 @@ The Dockerfile supports private base-image mirrors without changing the file:
 ```sh
 docker build \
   --build-arg NODE_IMAGE=your-registry/node:22-alpine \
-  --build-arg NGINX_IMAGE=your-registry/nginx:1.27-alpine \
+  --build-arg NGINX_IMAGE=your-registry/nginx:1.30-alpine \
   -t calico-policy-visualiser .
 ```
 
@@ -58,7 +58,7 @@ docker build \
 kubectl apply -f deploy/kubernetes/calico-policy-visualiser.yaml
 ```
 
-The example creates a `Deployment` and `ClusterIP` `Service` on port 80. Copy `deploy/kubernetes/ingress.example.yaml` if you want to expose it through an ingress controller.
+The example creates a `Deployment` and `ClusterIP` `Service` on port 80. The container runs as a non-root user with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile; nginx writes its temporary files to `emptyDir` volumes. The image tag is pinned to a release, so bump it when you upgrade. Copy `deploy/kubernetes/ingress.example.yaml` if you want to expose it through an ingress controller.
 
 ### With Nix
 
@@ -92,9 +92,9 @@ Or use one of the sample buttons to load a built-in example. You can also type o
 In the graph:
 - Drag nodes to rearrange.
 - Zoom with mouse wheel or on-screen controls.
-- Hover rule cards to highlight the corresponding YAML lines.
+- Hover rule cards, or focus them with Tab, to highlight the corresponding YAML lines.
 
-Resize panels by dragging the divider handles. Collapse the explanation panel with its toggle.
+Resize panels by dragging the divider handles, or focus a handle and use the arrow keys (Home and End jump to the limits). Collapse the explanation panel with its toggle.
 
 Example: load the NetworkPolicy sample. One ingress rule appears in the "In Cluster" group. The edge is green (Allow). The explanation panel shows "[ALLOW] incoming TCP to port 6379 (Redis)".
 
@@ -121,7 +121,8 @@ https://sbulav.github.io/calico-visualiser/#policy=lz:N4Igzg9gTgpgBAHjAJgQwE4EsB
 
 Notes:
 
-- `?url=` requires the remote server to allow cross-origin requests (CORS).
+- `?url=` does not fetch on its own: the app shows the URL and fetches it only after you confirm. Only `http` and `https` URLs are accepted.
+- `?url=` requires the remote server to allow cross-origin requests (CORS). Redirects are followed, so the policy may come from a different host than the one shown.
 - Inline `?policy=` is limited by URL length. To avoid proxy and browser limits, treat ~2 KB total URL as a safe ceiling and prefer `?url=` for larger policies.
 - `?policy=lz:` is compressed and more space-efficient, but still subject to URL length limits.
 
@@ -198,7 +199,7 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 
 ## Testing
 
-430 tests across ten files.
+450 tests across 14 files.
 
 | File | Tests | Covers |
 |------|-------|--------|
@@ -212,6 +213,10 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 | `k8sSelector.test.ts` | 10 | Kubernetes label selector normalization |
 | `ipUtils.test.ts` | 23 | CIDR containment, private range coverage, port/CIDR validation |
 | `samples.test.ts` | 38 | Built-in samples parse without errors or warnings |
+| `urlPolicy.test.ts` | 8 | Deep-link encoding, fetch URL validation, size-limited reads |
+| `portInput.test.ts` | 4 | Access tester port validation |
+| `useResizeHandle.test.ts` | 7 | Panel resize keyboard handling and clamping |
+| `policyContextDef.test.ts` | 1 | Reducer: highlights and errors on policy changes |
 
 ```sh
 npm run test                                          # all tests

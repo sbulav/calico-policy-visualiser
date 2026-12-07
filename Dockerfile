@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ARG NODE_IMAGE=node:22-alpine
-ARG NGINX_IMAGE=nginx:1.27-alpine
+ARG NGINX_IMAGE=nginx:1.30-alpine
 
 FROM ${NODE_IMAGE} AS build
 
@@ -29,6 +29,7 @@ RUN apk add --no-cache curl \
     && adduser -D -u 1000 appuser
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 RUN chown -R appuser:appuser \

@@ -110,7 +110,7 @@ function PortsDisplay({ ports, highlight }: { ports: string[]; highlight?: boole
 
   if (ports.length <= MAX_VISIBLE_PORTS) {
     return (
-      <span className="font-mono text-[10px]">
+      <span className="font-mono text-[0.625rem]">
         <span className={baseClass}>:</span>
         {ports.map((p, i) => (
           <span key={i}>
@@ -126,7 +126,7 @@ function PortsDisplay({ ports, highlight }: { ports: string[]; highlight?: boole
   const allPortsText = ports.join('\n');
 
   return (
-    <span className="font-mono text-[10px]">
+    <span className="font-mono text-[0.625rem]">
       <span className={baseClass}>:</span>
       {visible.map((p, i) => (
         <span key={i}>
@@ -135,8 +135,11 @@ function PortsDisplay({ ports, highlight }: { ports: string[]; highlight?: boole
         </span>
       ))}{' '}
       <span
-        className="ports-hint text-[10px]"
+        className="ports-hint text-[0.625rem]"
         data-tooltip={allPortsText}
+        tabIndex={0}
+        role="img"
+        aria-label={`All ports: ${ports.join(', ')}`}
       >
         *
       </span>
@@ -189,26 +192,29 @@ function CidrEntryCard({ cidr, action, protocol, ports, notNets, notPorts, oppos
   const colors = getActionColors(action);
   return (
     <div
-      className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${colors.card}`}
+      className={`text-[0.6875rem] px-2.5 py-1.5 rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-400 ${colors.card}`}
+      tabIndex={sourceRange && onHover ? 0 : undefined}
       onMouseEnter={sourceRange && onHover ? () => onHover(sourceRange) : undefined}
       onMouseLeave={onHover ? () => onHover(null) : undefined}
+      onFocus={sourceRange && onHover ? () => onHover(sourceRange) : undefined}
+      onBlur={onHover ? () => onHover(null) : undefined}
     >
       {/* Top row: action dot + action label + CIDR ... protocol */}
       <div className="flex items-center gap-1.5">
         <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${colors.dot}`} />
-        <span className="font-bold uppercase text-[10px]">{action}</span>
+        <span className="font-bold uppercase text-[0.625rem]">{action}</span>
         {isValidCidr(cidr) ? (
-          <span className="font-mono text-[10px] opacity-90 flex-1 truncate">{cidr}</span>
+          <span className="font-mono text-[0.625rem] opacity-90 flex-1 truncate">{cidr}</span>
         ) : (
           <span
-            className="font-mono text-[10px] text-red-400 font-semibold underline decoration-wavy decoration-red-400/60 flex-1 truncate"
+            className="font-mono text-[0.625rem] text-red-400 font-semibold underline decoration-wavy decoration-red-400/60 flex-1 truncate"
             title={`Invalid CIDR: ${cidr}`}
           >
             {cidr}
           </span>
         )}
         {protocol && (
-          <span className="font-mono text-[10px] text-orange-400 font-semibold shrink-0 ml-1">{protocol}</span>
+          <span className="font-mono text-[0.625rem] text-orange-400 font-semibold shrink-0 ml-1">{protocol}</span>
         )}
       </div>
 
@@ -221,7 +227,7 @@ function CidrEntryCard({ cidr, action, protocol, ports, notNets, notPorts, oppos
 
       {/* Opposite-side match criteria (dst: for ingress, src: for egress) */}
       {oppositeLabel && (oppositeNets || oppositeSelector || (oppositePorts && oppositePorts.length > 0)) && (
-        <div className="font-mono text-[10px] text-amber-400/70 pl-3 leading-snug mt-0.5">
+        <div className="font-mono text-[0.625rem] text-amber-400/70 pl-3 leading-snug mt-0.5">
           {oppositeNets && oppositeNets.length > 0 && (
             <div className="truncate">
               {oppositeLabel}: <CidrList cidrs={oppositeNets} max={3} />
@@ -241,12 +247,12 @@ function CidrEntryCard({ cidr, action, protocol, ports, notNets, notPorts, oppos
 
       {/* Negative matches */}
       {notNets && notNets.length > 0 && (
-        <div className="font-mono text-[10px] text-red-400/70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-red-400/70 pl-3 leading-snug">
           NOT: <CidrList cidrs={notNets} />
         </div>
       )}
       {notPorts && notPorts.length > 0 && (
-        <div className="font-mono text-[10px] text-red-400/70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-red-400/70 pl-3 leading-snug">
           NOT ports: {notPorts.join(', ')}
         </div>
       )}
@@ -266,17 +272,20 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
   return (
     <div
-      className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${colors.card}`}
+      className={`text-[0.6875rem] px-2.5 py-1.5 rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-400 ${colors.card}`}
+      tabIndex={rule.sourceRange && onHover ? 0 : undefined}
       onMouseEnter={rule.sourceRange && onHover ? () => onHover(rule.sourceRange!) : undefined}
       onMouseLeave={onHover ? () => onHover(null) : undefined}
+      onFocus={rule.sourceRange && onHover ? () => onHover(rule.sourceRange!) : undefined}
+      onBlur={onHover ? () => onHover(null) : undefined}
     >
       {/* Top row: action dot + action label ... protocol (right-aligned, orange) */}
       <div className="flex items-center gap-1.5">
         <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${colors.dot}`} />
-        <span className="font-bold uppercase text-[10px]">{rule.action}</span>
+        <span className="font-bold uppercase text-[0.625rem]">{rule.action}</span>
         <span className="flex-1" />
         {rule.protocol && (
-          <span className="font-mono text-[10px] text-orange-400 font-semibold shrink-0">{rule.protocol}</span>
+          <span className="font-mono text-[0.625rem] text-orange-400 font-semibold shrink-0">{rule.protocol}</span>
         )}
       </div>
 
@@ -289,21 +298,21 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* CIDRs (fallback for outsideCluster rules without nets — e.g., open entity) */}
       {rule.nets && rule.nets.length > 0 && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug">
           <CidrList cidrs={rule.nets} max={3} />
         </div>
       )}
 
       {/* Services */}
       {rule.services && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug">
-          svc: {rule.services.name} <span className="text-slate-500">({rule.services.namespace})</span>
+        <div className="font-mono text-[0.625rem] text-slate-300 pl-3 leading-snug">
+          svc: {rule.services.name} <span className="text-slate-400">({rule.services.namespace})</span>
         </div>
       )}
 
       {/* Service Accounts */}
       {rule.serviceAccounts && (
-        <div className="font-mono text-[10px] text-cyan-400/70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-cyan-400/70 pl-3 leading-snug">
           {rule.serviceAccounts.names && rule.serviceAccounts.names.map((name, j) => (
             <div key={j}>sa: {name}</div>
           ))}
@@ -315,7 +324,7 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* Domain names (ClusterNetworkPolicy) */}
       {rule.domains && rule.domains.length > 0 && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug break-all">
+        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug break-all">
           {rule.domains.slice(0, MAX_VISIBLE_DOMAINS).map((domain, j) => (
             <div key={j}>{domain}</div>
           ))}
@@ -327,28 +336,28 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* Node selector (ClusterNetworkPolicy) */}
       {rule.nodeSelector && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug truncate">
+        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug truncate">
           nodes: {rule.nodeSelector}
         </div>
       )}
 
       {/* Selector */}
       {rule.selector && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug truncate">
+        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug truncate">
           {rule.selector}
         </div>
       )}
 
       {/* Namespace selector */}
       {rule.namespaceSelector && (
-        <div className="font-mono text-[10px] opacity-70 pl-3 leading-snug truncate">
+        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug truncate">
           ns: {rule.namespaceSelector}
         </div>
       )}
 
       {/* Opposite-side match criteria (dst: for ingress, src: for egress) */}
       {oppositeLabel && (oppositeNets || oppositeSelector || (oppositePorts && oppositePorts.length > 0)) && (
-        <div className="font-mono text-[10px] text-amber-400/70 pl-3 leading-snug mt-0.5">
+        <div className="font-mono text-[0.625rem] text-amber-400/70 pl-3 leading-snug mt-0.5">
           {oppositeNets && oppositeNets.length > 0 && (
             <div className="truncate">
               {oppositeLabel}: <CidrList cidrs={oppositeNets} max={3} />
@@ -368,12 +377,12 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* Negative matches */}
       {rule.notNets && rule.notNets.length > 0 && (
-        <div className="font-mono text-[10px] text-red-400/70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-red-400/70 pl-3 leading-snug">
           NOT: <CidrList cidrs={rule.notNets} />
         </div>
       )}
       {rule.notPorts && rule.notPorts.length > 0 && (
-        <div className="font-mono text-[10px] text-red-400/70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-red-400/70 pl-3 leading-snug">
           NOT ports: {rule.notPorts.join(', ')}
         </div>
       )}
@@ -473,14 +482,15 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
         />
       )}
 
-      <div className={`rounded-xl border-2 ${colors.border} ${colors.bg} shadow-lg backdrop-blur-sm overflow-hidden`}>
+      {/* No overflow-hidden here: it would clip the ports tooltip. The header rounds its own corners. */}
+      <div className={`rounded-xl border-2 ${colors.border} ${colors.bg} shadow-lg backdrop-blur-sm`}>
         {/* Header */}
-        <div className={`${colors.headerBg} px-4 py-2 border-b ${colors.border}`}>
+        <div className={`${colors.headerBg} rounded-t-[0.625rem] px-4 py-2 border-b ${colors.border}`}>
           <div className="flex items-center gap-2">
             <span className={`text-lg ${colors.iconBg} rounded-lg p-1 leading-none`}>{icon}</span>
             <div>
               <div className="text-sm font-semibold text-slate-100">{data.label}</div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+              <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">
                 {isIngress ? 'Ingress Source' : 'Egress Destination'}
               </div>
             </div>
@@ -490,12 +500,12 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
         {/* Rules */}
         <div className="px-3 py-2 space-y-1.5">
           {groups.rules.length === 0 && data.unmanaged && (
-            <div className={`text-[11px] px-2.5 py-2 text-center font-semibold ${data.unmanagedPassesOn ? 'text-blue-400/80' : 'text-green-400/80'}`}>
+            <div className={`text-[0.6875rem] px-2.5 py-2 text-center font-semibold ${data.unmanagedPassesOn ? 'text-blue-400/80' : 'text-green-400/80'}`}>
               {getUnmanagedPlaceholder(data.category)}
             </div>
           )}
           {groups.rules.length === 0 && !data.unmanaged && (
-            <div className="text-[11px] px-2.5 py-2 text-center text-slate-500 italic">
+            <div className="text-[0.6875rem] px-2.5 py-2 text-center text-slate-400 italic">
               No rules
             </div>
           )}
@@ -518,17 +528,17 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
                 return (
                   <div
                     key={i}
-                    className={`text-[11px] px-2.5 py-1.5 rounded-lg border ${stateStyle.card}`}
+                    className={`text-[0.6875rem] px-2.5 py-1.5 rounded-lg border ${stateStyle.card}`}
                     title={status.reason}
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px]">{stateStyle.icon}</span>
-                      <span className="font-semibold text-[10px]">{status.label}</span>
-                      <span className={`text-[10px] font-mono ${stateStyle.label}`}>
+                      <span className="text-[0.625rem]">{stateStyle.icon}</span>
+                      <span className="font-semibold text-[0.625rem]">{status.label}</span>
+                      <span className={`text-[0.625rem] font-mono ${stateStyle.label}`}>
                         {stateStyle.text}
                       </span>
                     </div>
-                    <div className="text-[9px] opacity-60 pl-5 leading-snug mt-0.5">
+                    <div className="text-[0.5625rem] opacity-60 pl-5 leading-snug mt-0.5">
                       {status.reason}
                     </div>
                   </div>

@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-07
+
+### Added
+
+- Keyboard support: the panel dividers are focusable separators that resize with the arrow keys, Home and End; rule cards and trace rows highlight their YAML lines on focus as well as on hover; each example in the Examples dialog is a button.
+- The access tester announces its verdict to screen readers and labels every field, toggle group and label row.
+- A favicon, a page description, and `theme-color` / `color-scheme` metadata.
+
+### Changed
+
+- The Examples, URL / Share and access tester panels load on first use, which keeps them out of the main bundle.
+- The Examples and URL / Share dialogs use the native `<dialog>` element: focus stays inside while they are open and returns to the element that had focus when they opened.
+- The YAML editor stays mounted when it is empty and shows a placeholder instead, so clearing the text keeps keyboard focus.
+- Dimmer text was brightened for contrast, and very small font sizes now scale with the browser's font size setting. The layout uses the dynamic viewport height, so mobile browser toolbars no longer cut off the bottom panel.
+- The container image uses nginx 1.30.
+- On a narrow window the editor and access tester panels shrink so the graph keeps some width.
+
+### Fixed
+
+- The access tester rejects a port that is not a whole number from 1 to 65535 and says why, instead of silently testing all ports.
+- A verdict shown in the access tester is cleared when the policy changes, and loading a new policy clears the highlighted YAML lines.
+- While the YAML has a parse error, the access tester does not test the last valid policy; it asks you to fix the error first.
+- A policy URL that is still loading no longer replaces YAML you typed, imported or picked from the examples in the meantime.
+- The ports tooltip on a rule card is no longer cut off by the card edge, and the services line and the Check Access hover state have enough contrast.
+- Copying the share link works in browsers without the async Clipboard API.
+
+### Security
+
+- A `?url=` deep link no longer fetches automatically. The app shows the URL and fetches only after confirmation; only `http` and `https` URLs are accepted, and the response body is read with a size limit instead of being buffered whole. The confirmation names the host in the URL field, so it stays accurate after an edit.
+- nginx sends `Permissions-Policy` and a report-only `Content-Security-Policy`, and keeps the security headers on every location. The deprecated `X-XSS-Protection` header was removed. Hashed `/assets/` files are cached as immutable; `index.html` and other unhashed files revalidate.
+- The Kubernetes example runs with a read-only root filesystem, drops all capabilities, disallows privilege escalation, uses the `RuntimeDefault` seccomp profile, and pins the image to a release tag.
+
 ## [0.10.0] - 2026-12-07
 
 ### Added

@@ -47,3 +47,71 @@ export function encodePolicyParam(yaml: string, compress: boolean): string {
 
   return encodeURIComponent(yaml);
 }
+
+type ParseFetchUrlResult = {
+  url: URL | null;
+  error: string | null;
+};
+
+/**
+ * Resolve a user- or link-supplied policy URL against `base` and accept only
+ * http(s), so a deep link cannot point the fetch at `data:`, `blob:` or
+ * other schemes.
+ */
+export function parsePolicyFetchUrl(raw: string, base: string): ParseFetchUrlResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { url: null, error: 'Policy URL is empty.' };
+  }
+
+  let url: URL;
+  try {
+    url = new URL(trimmed, base);
+  } catch {
+    return { url: null, error: 'Policy URL is not a valid URL.' };
+  }
+
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    return { url: null, error: 'Policy URL must use http or https.' };
+  }
+
+  return { url, error: null };
+}
+
+export class PolicyTooLargeError extends Error {
+  constructor() {
+    super('Fetched policy is too large.');
+    this.name = 'PolicyTooLargeError';
+  }
+}
+
+/**
+ * Read a response body as text, stopping as soon as it exceeds `maxChars`.
+ * Unlike `response.text()`, a huge or endless body without a truthful
+ * Content-Length is never fully buffered.
+ */
+export async function readTextWithLimit(response: Response, maxChars: number): Promise<string> {
+  if (!response.body) {
+    const text = await response.text();
+    if (text.length > maxChars) throw new PolicyTooLargeError();
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    if (text.length > maxChars) {
+      await reader.cancel();
+      throw new PolicyTooLargeError();
+    }
+  }
+
+  text += decoder.decode();
+  if (text.length > maxChars) throw new PolicyTooLargeError();
+  return text;
+}

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-07
+
 ### Added
 
 - **Kubernetes `ClusterNetworkPolicy` support** (`policy.networking.k8s.io/v1alpha2`). The parser reads `tier` (`Admin` / `Baseline`), `priority`, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, protocol ports and port ranges, and namespace, pod, node, network and domain-name peers.

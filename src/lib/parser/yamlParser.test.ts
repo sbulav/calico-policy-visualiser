@@ -2112,4 +2112,151 @@ spec:
     ]);
     expect(result.warnings).toEqual([]);
   });
+
+  it('ignores a networks or domainNames peer with no usable entries instead of matching everything', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: empty-lists
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Accept
+      to:
+        - networks: []
+        - domainNames: [null, ""]
+        - networks: 10.0.0.0/8
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Allow', destination: { namespaceSelector: 'all()' } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: peer 1 has an empty "networks" list; peer ignored',
+      'Egress rule 1: peer 2 has an empty "domainNames" list; peer ignored',
+      'Egress rule 1: peer 3 has a "networks" value that is not a list; peer ignored',
+    ]);
+  });
+
+  it('warns about a rule with no peers', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: no-peers
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  ingress:
+    - action: Deny
+  egress:
+    - action: Deny
+      to: []
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.error).toBeNull();
+    expect(result.policy?.ingressRules).toEqual([]);
+    expect(result.policy?.egressRules).toEqual([]);
+    expect(result.warnings).toEqual([
+      'Ingress rule 1: missing "from" peers; rule ignored',
+      'Egress rule 1: missing "to" peers; rule ignored',
+    ]);
+  });
+
+  it('uses the first peer type and warns when a peer sets several', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: multi-field-peer
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Deny
+      to:
+        - networks:
+            - 10.0.0.0/8
+          namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Deny', destination: { nets: ['10.0.0.0/8'] } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: peer 1 sets several peer types (networks, namespaces); only one is allowed, showing "networks"',
+    ]);
+  });
+
+  it('ignores a peer whose selector is not a label selector instead of matching everything', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-selectors
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+  egress:
+    - action: Deny
+      to:
+        - pods: web
+        - pods:
+            podSelector: web
+        - nodes: [worker]
+        - namespaces: prod
+        - namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.egressRules).toEqual([
+      { action: 'Deny', destination: { namespaceSelector: 'all()' } },
+    ]);
+    expect(result.warnings).toEqual([
+      'Egress rule 1: peer 1 "pods" is not a label selector; peer ignored',
+      'Egress rule 1: peer 2 "pods.podSelector" is not a label selector; peer ignored',
+      'Egress rule 1: peer 3 "nodes" is not a label selector; peer ignored',
+      'Egress rule 1: peer 4 "namespaces" is not a label selector; peer ignored',
+    ]);
+  });
+
+  it('warns about a subject that is not a label selector or sets both namespaces and pods', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: bad-subject
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: prod
+    pods:
+      podSelector:
+        matchLabels:
+          app: web
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy?.selector).toBe("app == 'web'");
+    expect(result.warnings).toEqual([
+      'spec.subject sets both "namespaces" and "pods"; only one is allowed, showing "pods"',
+    ]);
+
+    const badPods = parseYaml(yaml.replace(/ {4}pods:\n[\s\S]*$/, '').replace('namespaces: prod', 'pods: web'));
+    expect(badPods.policy?.selector).toBe('all()');
+    expect(badPods.warnings).toEqual([
+      'spec.subject.pods is not a label selector; shown as applying to every pod',
+    ]);
+  });
 });

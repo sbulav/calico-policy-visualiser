@@ -7,6 +7,7 @@ import type {
   KubernetesNetworkPolicyPort,
   KubernetesNetworkPolicyIngressRule,
   KubernetesNetworkPolicyEgressRule,
+  KubernetesLabelSelector,
   ClusterNetworkPolicy,
   ClusterNetworkPolicySpec,
   ClusterNetworkPolicyAction,
@@ -410,11 +411,23 @@ function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
   const subject = spec.subject;
   let selector = 'all()';
   let namespaceSelector: string | undefined;
+  if (subject?.pods != null && subject?.namespaces != null) {
+    warnings.push('spec.subject sets both "namespaces" and "pods"; only one is allowed, showing "pods"');
+  }
   if (subject?.pods != null) {
-    selector = labelSelectorToExpression(subject.pods.podSelector ?? {}) ?? 'all()';
-    namespaceSelector = labelSelectorToExpression(subject.pods.namespaceSelector ?? {});
+    const { podSelector = {}, namespaceSelector: podNamespaces = {} } = isLabelSelector(subject.pods) ? subject.pods : {};
+    if (!isLabelSelector(subject.pods) || !isLabelSelector(podSelector) || !isLabelSelector(podNamespaces)) {
+      warnings.push('spec.subject.pods is not a label selector; shown as applying to every pod');
+    } else {
+      selector = labelSelectorToExpression(podSelector) ?? 'all()';
+      namespaceSelector = labelSelectorToExpression(podNamespaces);
+    }
   } else if (subject?.namespaces != null) {
-    namespaceSelector = labelSelectorToExpression(subject.namespaces);
+    if (isLabelSelector(subject.namespaces)) {
+      namespaceSelector = labelSelectorToExpression(subject.namespaces);
+    } else {
+      warnings.push('spec.subject.namespaces is not a label selector; shown as applying to every pod');
+    }
   } else {
     warnings.push('Missing spec.subject (expected "namespaces" or "pods"); shown as applying to every pod');
   }
@@ -480,8 +493,12 @@ function normalizeCnpIngressRules(
   for (const [idx, rule] of rules.entries()) {
     const action = resolveCnpAction(rule?.action, `Ingress rule ${idx + 1}`, warnings);
     if (!action) continue;
+    if (!Array.isArray(rule.from) || rule.from.length === 0) {
+      warnings.push(`Ingress rule ${idx + 1}: missing "from" peers; rule ignored`);
+      continue;
+    }
     const portGroups = groupCnpProtocols(rule.protocols);
-    for (const [peerIdx, peer] of (Array.isArray(rule.from) ? rule.from : []).entries()) {
+    for (const [peerIdx, peer] of rule.from.entries()) {
       const source = normalizeCnpPeer(peer, 'ingress', `Ingress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
       if (!source) continue;
       for (const group of portGroups) {
@@ -510,8 +527,12 @@ function normalizeCnpEgressRules(
   for (const [idx, rule] of rules.entries()) {
     const action = resolveCnpAction(rule?.action, `Egress rule ${idx + 1}`, warnings);
     if (!action) continue;
+    if (!Array.isArray(rule.to) || rule.to.length === 0) {
+      warnings.push(`Egress rule ${idx + 1}: missing "to" peers; rule ignored`);
+      continue;
+    }
     const portGroups = groupCnpProtocols(rule.protocols);
-    for (const [peerIdx, peer] of (Array.isArray(rule.to) ? rule.to : []).entries()) {
+    for (const [peerIdx, peer] of rule.to.entries()) {
       const peerEntity = normalizeCnpPeer(peer, 'egress', `Egress rule ${idx + 1}: peer ${peerIdx + 1}`, warnings);
       if (!peerEntity) continue;
       for (const group of portGroups) {
@@ -583,10 +604,20 @@ function groupCnpProtocols(protocols: ClusterNetworkPolicyProtocol[] | undefined
 
 const CNP_EGRESS_ONLY_PEER_FIELDS = ['networks', 'domainNames', 'nodes'] as const;
 
-// Keep the string entries of a YAML list; a half-typed list has null entries.
+// Keep the non-blank string entries of a YAML list; a half-typed list has null entries.
 function stringList(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+    : [];
 }
+
+// A label selector is a mapping; a string or list in its place is a typo, not an empty selector.
+function isLabelSelector(value: unknown): value is KubernetesLabelSelector {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Peer fields in the order they are checked: the first one set wins.
+const CNP_PEER_FIELDS = ['pods', 'networks', 'domainNames', 'nodes', 'namespaces'] as const;
 
 const CNP_PEER_TYPES = {
   ingress: 'namespaces, pods',
@@ -608,23 +639,49 @@ function normalizeCnpPeer(
       return undefined;
     }
   }
+  const setFields = CNP_PEER_FIELDS.filter(field => peer?.[field] != null);
+  if (setFields.length > 1) {
+    warnings.push(
+      `${peerLabel} sets several peer types (${setFields.join(', ')}); only one is allowed, showing "${setFields[0]}"`,
+    );
+  }
+  // A selector of the wrong type would otherwise read as empty, which matches everything.
+  const notASelector = (field: string) => {
+    warnings.push(`${peerLabel} "${field}" is not a label selector; peer ignored`);
+    return undefined;
+  };
   if (peer?.pods != null) {
+    if (!isLabelSelector(peer.pods)) return notASelector('pods');
     // Both selectors are plain (non-optional) label selectors: omitted means empty, which matches everything.
+    const { podSelector = {}, namespaceSelector = {} } = peer.pods;
+    if (!isLabelSelector(podSelector)) return notASelector('pods.podSelector');
+    if (!isLabelSelector(namespaceSelector)) return notASelector('pods.namespaceSelector');
     return {
-      selector: labelSelectorToExpression(peer.pods.podSelector ?? {}),
-      namespaceSelector: labelSelectorToExpression(peer.pods.namespaceSelector ?? {}),
+      selector: labelSelectorToExpression(podSelector),
+      namespaceSelector: labelSelectorToExpression(namespaceSelector),
     };
   }
-  if (peer?.networks != null) {
-    return { nets: stringList(peer.networks) };
-  }
-  if (peer?.domainNames != null) {
-    return { domains: stringList(peer.domainNames) };
+  // An empty list would leave the rule without a peer constraint, so it would match everything.
+  for (const field of ['networks', 'domainNames'] as const) {
+    const value = peer?.[field];
+    if (value == null) continue;
+    if (!Array.isArray(value)) {
+      warnings.push(`${peerLabel} has a "${field}" value that is not a list; peer ignored`);
+      return undefined;
+    }
+    const entries = stringList(value);
+    if (entries.length === 0) {
+      warnings.push(`${peerLabel} has an empty "${field}" list; peer ignored`);
+      return undefined;
+    }
+    return field === 'networks' ? { nets: entries } : { domains: entries };
   }
   if (peer?.nodes != null) {
+    if (!isLabelSelector(peer.nodes)) return notASelector('nodes');
     return { nodeSelector: labelSelectorToExpression(peer.nodes) };
   }
   if (peer?.namespaces != null) {
+    if (!isLabelSelector(peer.namespaces)) return notASelector('namespaces');
     return { namespaceSelector: labelSelectorToExpression(peer.namespaces) };
   }
   warnings.push(`${peerLabel} has no peer type (expected one of ${CNP_PEER_TYPES[direction]}); peer ignored`);

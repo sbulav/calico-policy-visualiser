@@ -305,7 +305,7 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* Services */}
       {rule.services && (
-        <div className="font-mono text-[0.625rem] opacity-70 pl-3 leading-snug">
+        <div className="font-mono text-[0.625rem] text-slate-300 pl-3 leading-snug">
           svc: {rule.services.name} <span className="text-slate-400">({rule.services.namespace})</span>
         </div>
       )}
@@ -482,9 +482,10 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
         />
       )}
 
-      <div className={`rounded-xl border-2 ${colors.border} ${colors.bg} shadow-lg backdrop-blur-sm overflow-hidden`}>
+      {/* No overflow-hidden here: it would clip the ports tooltip. The header rounds its own corners. */}
+      <div className={`rounded-xl border-2 ${colors.border} ${colors.bg} shadow-lg backdrop-blur-sm`}>
         {/* Header */}
-        <div className={`${colors.headerBg} px-4 py-2 border-b ${colors.border}`}>
+        <div className={`${colors.headerBg} rounded-t-[0.625rem] px-4 py-2 border-b ${colors.border}`}>
           <div className="flex items-center gap-2">
             <span className={`text-lg ${colors.iconBg} rounded-lg p-1 leading-none`}>{icon}</span>
             <div>

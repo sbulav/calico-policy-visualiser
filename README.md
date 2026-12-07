@@ -25,7 +25,7 @@ This project is a free alternative. Load your Calico or Kubernetes NetworkPolicy
   - **Kubernetes** `networking.k8s.io/v1`: `NetworkPolicy` (pod/namespace selectors, `ipBlock` with `except`, named ports, `endPort`, policyTypes defaults)
   - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers; node and domain-name peers are experimental upstream, not converted by Calico 3.32, and not evaluated by the access tester)
 - **Samples**: Built-in examples for Calico policies, Kubernetes NetworkPolicy and ClusterNetworkPolicy.
-- **Privacy**: No backend. No data sent anywhere.
+- **Privacy**: No backend. Policies stay in the browser, with two exceptions: `?url=` fetches the URL you confirm, and a `?policy=` query link sends the policy to the hosting server as part of the request (and possibly its logs). Share links use `#policy=`, which stays in the browser.
 
 ## Quick start
 
@@ -122,7 +122,7 @@ https://sbulav.github.io/calico-visualiser/#policy=lz:N4Igzg9gTgpgBAHjAJgQwE4EsB
 Notes:
 
 - `?url=` does not fetch on its own: the app shows the URL and fetches it only after you confirm. Only `http` and `https` URLs are accepted.
-- `?url=` requires the remote server to allow cross-origin requests (CORS).
+- `?url=` requires the remote server to allow cross-origin requests (CORS). Redirects are followed, so the policy may come from a different host than the one shown.
 - Inline `?policy=` is limited by URL length. To avoid proxy and browser limits, treat ~2 KB total URL as a safe ceiling and prefer `?url=` for larger policies.
 - `?policy=lz:` is compressed and more space-efficient, but still subject to URL length limits.
 
@@ -199,7 +199,7 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 
 ## Testing
 
-430 tests across ten files.
+450 tests across 14 files.
 
 | File | Tests | Covers |
 |------|-------|--------|
@@ -213,6 +213,10 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 | `k8sSelector.test.ts` | 10 | Kubernetes label selector normalization |
 | `ipUtils.test.ts` | 23 | CIDR containment, private range coverage, port/CIDR validation |
 | `samples.test.ts` | 38 | Built-in samples parse without errors or warnings |
+| `urlPolicy.test.ts` | 8 | Deep-link encoding, fetch URL validation, size-limited reads |
+| `portInput.test.ts` | 4 | Access tester port validation |
+| `useResizeHandle.test.ts` | 7 | Panel resize keyboard handling and clamping |
+| `policyContextDef.test.ts` | 1 | Reducer: highlights and errors on policy changes |
 
 ```sh
 npm run test                                          # all tests

@@ -120,15 +120,22 @@ export default function AppLayout() {
   // 400ms strikes a balance between responsiveness and avoiding jitter.
   const debouncedParse = useDebouncedCallback(parseAndDispatch, 400);
 
+  // A URL fetch still in flight must not replace YAML the user loaded or typed since.
+  const abortPendingUrlLoad = useCallback(() => {
+    urlLoadControllerRef.current?.abort();
+    urlLoadControllerRef.current = null;
+  }, []);
+
   // Called by file import and example selection — parses immediately (no debounce).
   const loadYaml = useCallback((yamlContent: string) => {
+    abortPendingUrlLoad();
     debouncedParse.cancel();
     dispatch({ type: 'SET_YAML', payload: yamlContent });
     parseAndDispatch(yamlContent);
-  }, [dispatch, parseAndDispatch, debouncedParse]);
+  }, [dispatch, parseAndDispatch, debouncedParse, abortPendingUrlLoad]);
 
   const fetchAndLoadUrl = useCallback(async (rawUrl: string) => {
-    urlLoadControllerRef.current?.abort();
+    abortPendingUrlLoad();
 
     const { url, error: urlError } = parsePolicyFetchUrl(rawUrl, window.location.href);
     if (!url) {
@@ -153,16 +160,20 @@ export default function AppLayout() {
       });
 
       if (!response.ok) {
+        // Release the connection instead of leaving the unread body open.
+        void response.body?.cancel().catch(() => undefined);
         throw new Error(`Failed to fetch policy (${response.status} ${response.statusText})`);
       }
 
       const contentLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(contentLength) && contentLength > MAX_POLICY_YAML_CHARS) {
+        void response.body?.cancel().catch(() => undefined);
         throw new PolicyTooLargeError();
       }
 
       // Streams the body and stops at the cap, even without a truthful Content-Length.
       const yamlContent = await readTextWithLimit(response, MAX_POLICY_YAML_CHARS);
+      if (controller.signal.aborted) return;
       loadYaml(yamlContent);
     } catch (error) {
       if (timedOut) {
@@ -182,7 +193,7 @@ export default function AppLayout() {
     } finally {
       window.clearTimeout(timeoutId);
     }
-  }, [dispatch, loadYaml]);
+  }, [dispatch, loadYaml, abortPendingUrlLoad]);
 
   const loadFromLocation = useCallback(() => {
     const { url, policy } = getPolicyParams();
@@ -197,6 +208,7 @@ export default function AppLayout() {
     if (policy) {
       const result = decodePolicyParam(policy);
       if (result.error) {
+        abortPendingUrlLoad();
         dispatch({ type: 'SET_ERROR', payload: result.error });
         return;
       }
@@ -205,7 +217,7 @@ export default function AppLayout() {
         loadYaml(result.yaml);
       }
     }
-  }, [dispatch, loadYaml]);
+  }, [dispatch, loadYaml, abortPendingUrlLoad]);
 
   useEffect(() => {
     loadFromLocation();
@@ -220,9 +232,9 @@ export default function AppLayout() {
     return () => {
       window.removeEventListener('hashchange', handleLocationChange);
       window.removeEventListener('popstate', handleLocationChange);
-      urlLoadControllerRef.current?.abort();
+      abortPendingUrlLoad();
     };
-  }, [loadFromLocation]);
+  }, [loadFromLocation, abortPendingUrlLoad]);
 
   // Auto-load default deny-all policy on first mount if editor is empty.
   // A `url` link only opens the confirmation dialog, so the default still loads behind it.
@@ -239,9 +251,10 @@ export default function AppLayout() {
   // Called by the editor on every keystroke.
   // Updates yamlContent immediately for a responsive editor, debounces the parse.
   const handleYamlChange = useCallback((yamlContent: string) => {
+    abortPendingUrlLoad();
     dispatch({ type: 'SET_YAML', payload: yamlContent });
     debouncedParse.call(yamlContent);
-  }, [dispatch, debouncedParse]);
+  }, [dispatch, debouncedParse, abortPendingUrlLoad]);
 
   const handleExampleSelect = useCallback((policy: SamplePolicy) => {
     loadYaml(policy.yaml);
@@ -378,7 +391,7 @@ export default function AppLayout() {
 
       {/* Main content: stacked on narrow screens, side by side from md up */}
       <main
-        className="flex-1 flex flex-col md:flex-row min-h-0"
+        className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden"
         style={{
           '--left-panel-width': `${leftPanelWidth}px`,
           '--right-panel-width': `${rightPanelWidth}px`,
@@ -387,7 +400,7 @@ export default function AppLayout() {
         {/* Left panel - YAML Viewer */}
         <div
           id="yaml-editor-panel"
-          className="h-[35%] md:h-auto md:w-(--left-panel-width) border-b md:border-b-0 md:border-r border-slate-700 shrink-0 overflow-hidden"
+          className="h-[35%] md:h-auto md:w-(--left-panel-width) md:min-w-[250px] border-b md:border-b-0 md:border-r border-slate-700 shrink-0 md:shrink overflow-hidden"
         >
           <YamlViewer onYamlChange={handleYamlChange} />
         </div>
@@ -400,8 +413,8 @@ export default function AppLayout() {
           className={separatorClass('x', isResizing)}
         />
 
-        {/* Center panel - Visualization */}
-        <div className="flex-1 min-w-0 min-h-0">
+        {/* Center panel - Visualization. On a narrow window the side panels shrink so the graph keeps some width. */}
+        <div className="flex-1 min-w-0 md:min-w-48 min-h-0">
           <ReactFlowProvider>
             <PolicyFlow />
           </ReactFlowProvider>
@@ -419,7 +432,7 @@ export default function AppLayout() {
             />
             <div
               id="access-tester-panel"
-              className="h-[45%] md:h-auto md:w-(--right-panel-width) border-t md:border-t-0 md:border-l border-slate-700 shrink-0 overflow-hidden"
+              className="h-[45%] md:h-auto md:w-(--right-panel-width) md:min-w-[260px] border-t md:border-t-0 md:border-l border-slate-700 shrink-0 md:shrink overflow-hidden"
             >
               <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading access tester…</div>}>
                 <AccessTesterPanel onClose={handleTesterClose} />

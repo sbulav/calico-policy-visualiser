@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import { useModalDialog } from '../../hooks/useModalDialog';
 import { encodePolicyParam, parsePolicyFetchUrl } from '../../lib/urlPolicy';
@@ -13,19 +13,16 @@ type UrlPolicyModalProps = {
   fromDeepLink?: boolean;
 };
 
-function copyWithExecCommand(text: string): boolean {
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', 'true');
-  textarea.style.position = 'absolute';
-  textarea.style.left = '-9999px';
-  document.body.appendChild(textarea);
-  try {
-    textarea.select();
-    return document.execCommand('copy');
-  } finally {
-    document.body.removeChild(textarea);
-  }
+/**
+ * Fallback for browsers without the async Clipboard API. It selects the share
+ * input inside the dialog: elements outside a modal dialog are inert and
+ * cannot be selected or focused.
+ */
+function copyWithExecCommand(input: HTMLInputElement | null): boolean {
+  if (!input) return false;
+  input.focus();
+  input.select();
+  return document.execCommand('copy');
 }
 
 /** Mount only while open; unmounting closes the dialog and restores focus. */
@@ -45,10 +42,13 @@ export default function UrlPolicyModal({
   const urlErrorId = useId();
   const shareInputId = useId();
 
+  const shareInputRef = useRef<HTMLInputElement>(null);
+
+  // Follow the field, so the warning names the host that will actually be fetched.
   const deepLinkHost = useMemo(() => {
-    if (!fromDeepLink || !initialUrl) return null;
-    return parsePolicyFetchUrl(initialUrl, window.location.href).url?.host ?? null;
-  }, [fromDeepLink, initialUrl]);
+    if (!fromDeepLink || !urlInput) return null;
+    return parsePolicyFetchUrl(urlInput, window.location.href).url?.host ?? null;
+  }, [fromDeepLink, urlInput]);
 
   const shareLink = useMemo(() => {
     if (!yamlContent) {
@@ -68,7 +68,7 @@ export default function UrlPolicyModal({
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareLink);
-      } else if (!copyWithExecCommand(shareLink)) {
+      } else if (!copyWithExecCommand(shareInputRef.current)) {
         throw new Error('Copy command was rejected.');
       }
       setCopyStatus('copied');
@@ -120,7 +120,7 @@ export default function UrlPolicyModal({
             </label>
             {fromDeepLink && (
               <p className="text-[0.6875rem] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
-                This link asks to load a policy from{' '}
+                A link opened this dialog to load a policy from{' '}
                 <span className="font-mono font-semibold">{deepLinkHost ?? 'an unknown host'}</span>.
                 Fetch it only if you trust that source.
               </p>
@@ -160,6 +160,7 @@ export default function UrlPolicyModal({
             </label>
             <div className="flex items-center gap-2">
               <input
+                ref={shareInputRef}
                 id={shareInputId}
                 readOnly
                 value={shareLink}

@@ -206,7 +206,10 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
   // is shown only while that policy is still the current one, so editing the
   // YAML never leaves a verdict for an older policy on screen.
   const [tested, setTested] = useState<{ policy: ResolvedPolicy; result: AccessTestResult } | null>(null);
-  const result = tested && tested.policy === state.policy ? tested.result : null;
+  // While the YAML does not parse, state.policy is the last valid one, not what the
+  // editor shows, so no verdict is offered until the error is fixed.
+  const hasParseError = Boolean(state.parseError);
+  const result = tested && tested.policy === state.policy && !hasParseError ? tested.result : null;
   const setResult = useCallback((next: null) => setTested(next), []);
   const portInput = useMemo(() => parsePortInput(port), [port]);
   // The port error appears once the user tries to test with an invalid port.
@@ -279,7 +282,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
   }, [endpointType, ip, podLabels, namespace, namespaceLabels, serviceAccountName, serviceName, serviceNamespace, protocol, portInput]);
 
   const handleTest = useCallback(() => {
-    if (!state.policy) return;
+    if (!state.policy || state.parseError) return;
     // An invalid port must not silently turn into "any port".
     if (portInput.error) {
       setShowPortError(true);
@@ -289,7 +292,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
     const spec = buildSpec();
     const res = testAccess(state.policy, direction, spec, state.ruleLineRanges);
     setTested({ policy: state.policy, result: res });
-  }, [state.policy, state.ruleLineRanges, direction, buildSpec, portInput]);
+  }, [state.policy, state.parseError, state.ruleLineRanges, direction, buildSpec, portInput]);
 
   const handleHighlight = useCallback((range: SourceRange | null) => {
     dispatch({ type: 'HIGHLIGHT_LINES', payload: range });
@@ -588,7 +591,9 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               <button
                 type="button"
                 onClick={handleTest}
-                className="flex-1 text-xs py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold transition-colors cursor-pointer"
+                disabled={hasParseError}
+                aria-describedby={hasParseError ? `${fieldId}-parse-error` : undefined}
+                className="flex-1 text-xs py-2 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white font-semibold transition-colors cursor-pointer disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed"
               >
                 Check Access
               </button>
@@ -600,6 +605,12 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                 Reset
               </button>
             </div>
+
+            {hasParseError && (
+              <p id={`${fieldId}-parse-error`} className="text-[0.6875rem] text-amber-300">
+                Fix the YAML error to test access against the policy in the editor.
+              </p>
+            )}
 
             {/* Always mounted, so screen readers announce each new verdict */}
             <p role="status" className="sr-only">

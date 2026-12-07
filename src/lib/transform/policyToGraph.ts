@@ -180,11 +180,26 @@ function ruleMatchesDns(rule: Rule, direction: RuleDirection): boolean {
   }
 
   // Port 53 (UDP or TCP)
-  if (entity.ports) {
+  if (entity.ports && (rule.protocol === undefined || DNS_PROTOCOLS.includes(rule.protocol))) {
     if (entity.ports.some(p => p === 53 || p === '53')) return true;
   }
 
   return false;
+}
+
+// DNS runs over UDP and TCP (by name or IANA number).
+const DNS_PROTOCOLS: Array<Rule['protocol']> = ['TCP', 'UDP', 6, 17];
+
+// Check if an entity selects every pod in every namespace and nothing narrower,
+// e.g. a ClusterNetworkPolicy `namespaces: {}` peer (namespaceSelector all()).
+function entityCoversAllPods(entity: EntityRule): boolean {
+  if (entity.namespaceSelector !== 'all()') return false;
+  if (entity.selector !== undefined && entity.selector !== 'all()') return false;
+  if (entity.nets?.length || entity.notNets?.length) return false;
+  if (entity.ports?.length || entity.notPorts?.length) return false;
+  if (entity.notSelector || entity.services || entity.serviceAccounts) return false;
+  if (entity.domains?.length || entity.nodeSelector) return false;
+  return true;
 }
 
 // Check if an entity has any constraint that narrows matching traffic.
@@ -222,6 +237,9 @@ function ruleCoversBroadCluster(rule: Rule, direction: RuleDirection): boolean {
 
   // Nets that cover all private ranges
   if (entity.nets && coversAllPrivateRanges(entity.nets)) return true;
+
+  // Every pod in every namespace
+  if (entityCoversAllPods(entity)) return true;
 
   return false;
 }
@@ -379,9 +397,12 @@ export function inferClusterStatuses(
         continue;
       }
       if (rule.action === 'Deny') {
+        const { entity } = getRuleEntities(rule, direction);
         dnsResolved = true;
         dnsState = 'denied';
-        dnsReason = 'Denied by broad private-range deny rule';
+        dnsReason = entity && entityCoversAllPods(entity)
+          ? 'Denied by a rule covering every pod in the cluster'
+          : 'Denied by broad private-range deny rule';
       } else if (rule.action === 'Allow' && ruleIsUnrestricted(rule, direction)) {
         dnsResolved = true;
         dnsState = 'allowed';

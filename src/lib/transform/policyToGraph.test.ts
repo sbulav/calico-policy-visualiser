@@ -1156,4 +1156,65 @@ describe('policyToGraph — ClusterNetworkPolicy', () => {
       { label: 'Everything in the cluster', state: 'passed', reason: 'Pass rule leaves cluster traffic to later policies and tiers' },
     ]);
   });
+
+  it('treats a rule for every pod in every namespace as covering the cluster', () => {
+    // `from: [{namespaces: {}}]` as the parser normalizes it.
+    const policy = makeClusterNetworkPolicy({
+      types: ['Ingress'],
+      ingressRules: [
+        makeRule({ action: 'Allow', source: { namespaceSelector: "kubernetes.io/metadata.name == 'monitoring'" } }),
+        makeRule({ action: 'Deny', source: { namespaceSelector: 'all()' } }),
+      ],
+    });
+    const { nodes } = policyToGraph(policy);
+
+    const data = nodes.find(n => n.id === 'ingress-inCluster')!.data as unknown as RuleNodeData;
+    expect(data.groups.inferredStatuses).toEqual([
+      { label: 'Kubernetes DNS', state: 'denied', reason: 'Denied by a rule covering every pod in the cluster' },
+      { label: 'Everything in the cluster', state: 'denied', reason: 'Broad deny blocks all cluster traffic' },
+    ]);
+  });
+
+  it('treats an all-pods peer the same as an all-namespaces peer', () => {
+    // `to: [{pods: {namespaceSelector: {}, podSelector: {}}}]` as the parser normalizes it.
+    const policy = makeClusterNetworkPolicy({
+      types: ['Egress'],
+      egressRules: [makeRule({ action: 'Pass', destination: { namespaceSelector: 'all()', selector: 'all()' } })],
+    });
+    const { nodes } = policyToGraph(policy);
+
+    const data = nodes.find(n => n.id === 'egress-inCluster')!.data as unknown as RuleNodeData;
+    expect(data.groups.inferredStatuses).toEqual([
+      { label: 'Kubernetes DNS', state: 'passed', reason: 'Pass rule leaves DNS to later policies and tiers' },
+      { label: 'Everything in the cluster', state: 'passed', reason: 'Pass rule leaves cluster traffic to later policies and tiers' },
+    ]);
+  });
+
+  it('does not treat a namespace-narrowed pod peer as covering the cluster', () => {
+    const policy = makeClusterNetworkPolicy({
+      types: ['Egress'],
+      egressRules: [makeRule({ action: 'Deny', destination: { namespaceSelector: 'all()', selector: "app == 'db'" } })],
+    });
+    const { nodes } = policyToGraph(policy);
+
+    const data = nodes.find(n => n.id === 'egress-inCluster')!.data as unknown as RuleNodeData;
+    expect(data.groups.inferredStatuses?.map(s => s.state)).toEqual(['passed', 'passed']);
+  });
+});
+
+describe('inferClusterStatuses — DNS port matching', () => {
+  it('does not treat port 53 over SCTP as DNS', () => {
+    const rules = [makeRule({ action: 'Allow', protocol: 'SCTP', destination: { nets: ['192.0.2.0/24'], ports: [53] } })];
+    const [dns] = inferClusterStatuses(rules, 'egress');
+
+    expect(dns.state).toBe('denied');
+    expect(dns.reason).toBe('No matching rule found; depends on policy default');
+  });
+
+  it('treats port 53 over UDP as DNS', () => {
+    const rules = [makeRule({ action: 'Allow', protocol: 'UDP', destination: { ports: [53] } })];
+    const [dns] = inferClusterStatuses(rules, 'egress');
+
+    expect(dns).toEqual({ label: 'Kubernetes DNS', state: 'allowed', reason: 'Explicit allow rule matches DNS' });
+  });
 });

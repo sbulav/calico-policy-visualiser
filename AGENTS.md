@@ -5,7 +5,7 @@ Guidelines for AI coding agents working in this repository.
 ## Project Overview
 
 Client-side React SPA that visualizes Calico `NetworkPolicy` and `GlobalNetworkPolicy`
-resources. Users import YAML files or edit YAML directly in the browser; the app parses
+resources, plus Kubernetes `NetworkPolicy` and `ClusterNetworkPolicy`. Users import YAML files or edit YAML directly in the browser; the app parses
 them and renders an interactive node/edge diagram (React Flow) with human-readable
 explanations. No backend, no API calls, no routing — everything runs in the browser.
 
@@ -141,8 +141,12 @@ No path aliases — use relative paths only.
 
 - **NetworkPolicy**: namespace-scoped Calico policy (`projectcalico.org/v3`)
 - **GlobalNetworkPolicy**: cluster-scoped Calico policy
+- **ClusterNetworkPolicy**: cluster-scoped Kubernetes policy (`policy.networking.k8s.io/v1alpha2`)
+  with a `tier` (`Admin` before NetworkPolicy, `Baseline` after) and a `priority`. It has no
+  implicit deny: unmatched traffic passes to later policies and tiers (`'pass'` default)
 - **Rule categories**: rules are classified as `outsideCluster`, `inNamespace`, or `inCluster`
-  based on CIDR ranges (RFC 1918 / CGNAT / link-local) and selectors
+  based on CIDR ranges (RFC 1918 / CGNAT / link-local) and selectors; domain-name peers are
+  `outsideCluster`, node peers are `inCluster`
 - **Actions**: `Allow` (green), `Deny` (red), `Log` (amber), `Pass` (blue)
 - **ResolvedPolicy**: parsed + normalized policy object used throughout the app
 

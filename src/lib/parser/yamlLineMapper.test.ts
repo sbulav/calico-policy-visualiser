@@ -202,4 +202,32 @@ spec:
     const result = mapRuleLineRanges(yaml);
     expect(result.ingress).toHaveLength(2);
   });
+
+  it('maps rules whose list marker sits alone on its line', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: test
+spec:
+  egress:
+    -
+      action: Deny
+      to:
+        - networks: [10.0.0.0/8]
+    -
+      action: Accept
+      to:
+        - namespaces: {}
+  ingress:
+    - action: Pass
+      from:
+        - namespaces: {}`;
+
+    const result = mapRuleLineRanges(yaml);
+    expect(result.egress).toEqual([
+      { startLine: 7, endLine: 10 },
+      { startLine: 11, endLine: 14 },
+    ]);
+    expect(result.ingress).toEqual([{ startLine: 16, endLine: 18 }]);
+  });
 });

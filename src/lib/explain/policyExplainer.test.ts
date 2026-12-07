@@ -667,3 +667,134 @@ describe('explainPolicy — well-known ports', () => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// ClusterNetworkPolicy
+// ---------------------------------------------------------------------------
+
+function makeClusterNetworkPolicy(
+  overrides: Partial<Omit<ResolvedPolicy, 'raw' | 'policySource'>>,
+): ResolvedPolicy {
+  return makePolicy({
+    name: 'cluster-policy',
+    kind: 'ClusterNetworkPolicy',
+    policySource: 'clusterNetworkPolicy',
+    apiVersion: 'policy.networking.k8s.io/v1alpha2',
+    tier: 'Admin',
+    order: 10,
+    types: ['Ingress'],
+    ingressDefault: 'pass',
+    egressDefault: 'pass',
+    ...overrides,
+  });
+}
+
+describe('explainPolicy — ClusterNetworkPolicy', () => {
+  it('shows the API group, tier and priority in the overview', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({ tier: 'Baseline', order: 250 }));
+    const overview = sections[0].items;
+
+    expect(overview).toContain('Kind: ClusterNetworkPolicy');
+    expect(overview).toContain('Source: Kubernetes policy.networking.k8s.io/v1alpha2');
+    expect(overview).toContain('Tier: Baseline (evaluated after NetworkPolicy; Calico tier kube-baseline)');
+    expect(overview).toContain('Priority: 250 (lower values are evaluated first within the tier)');
+  });
+
+  it('reports unmatched traffic as passed on rather than denied', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [
+        makeRule({ action: 'Deny', source: { namespaceSelector: "tenant == 'blue'" } }),
+      ],
+    }));
+    const defaults = sections.find(s => s.title === 'Default Behavior')!.items;
+
+    expect(defaults).toEqual([
+      'Ingress default: PASS (ingress traffic not matched by a rule is left to later policies and tiers)',
+      'Egress: No rules — this policy leaves all egress traffic to later policies and tiers',
+    ]);
+  });
+
+  it('does not describe a direction without rules as allowed', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [makeRule({ action: 'Deny' })],
+    }));
+    const egress = sections.find(s => s.title === 'Egress (no rules)')!;
+
+    expect(egress.items).toEqual([
+      '[~] No decision — this policy leaves all egress traffic to later policies and tiers',
+    ]);
+  });
+
+  it('reports a catch-all rule as deciding all remaining traffic', () => {
+    const accepting = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [makeRule({ action: 'Allow' })],
+    }));
+    const denying = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [makeRule({ action: 'Deny' })],
+    }));
+
+    expect(accepting.find(s => s.title === 'Default Behavior')!.items[0])
+      .toBe('Ingress effective default: ALLOW (catch-all allow rule decides all remaining ingress traffic)');
+    expect(denying.find(s => s.title === 'Default Behavior')!.items[0])
+      .toBe('Ingress effective default: DENY (catch-all deny rule decides all remaining ingress traffic)');
+  });
+
+  it('describes a rule that targets domain names', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      types: ['Egress'],
+      ingressDefault: 'allow',
+      egressDefault: 'pass',
+      egressRules: [
+        makeRule({
+          action: 'Allow',
+          protocol: 'TCP',
+          destination: { domains: ['*.example.com', 'kubernetes.io'], ports: [443] },
+        }),
+      ],
+    }));
+    const egress = sections.find(s => s.title.startsWith('Egress Rules'))!;
+
+    expect(egress.items[0])
+      .toBe('[+] Allow outgoing TCP traffic on port 443 (HTTPS) to domains: *.example.com, kubernetes.io');
+  });
+
+  it('describes a rule that targets cluster nodes', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      types: ['Egress'],
+      ingressDefault: 'allow',
+      egressDefault: 'pass',
+      egressRules: [
+        makeRule({ action: 'Deny', destination: { nodeSelector: "role == 'control-plane'" } }),
+      ],
+    }));
+    const egress = sections.find(s => s.title.startsWith('Egress Rules'))!;
+
+    expect(egress.items[0]).toBe("[x] Deny outgoing traffic to nodes matching: role == 'control-plane'");
+  });
+
+  it('describes a rule whose peer is whole namespaces', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [
+        makeRule({ action: 'Deny', source: { namespaceSelector: "tenant == 'blue'" } }),
+      ],
+    }));
+    const ingress = sections.find(s => s.title.startsWith('Ingress Rules'))!;
+
+    expect(ingress.items[0]).toBe("[x] Deny incoming traffic from all pods in namespaces matching: tenant == 'blue'");
+  });
+
+  it('lists undecided cluster traffic as passed on', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [
+        makeRule({ action: 'Deny', source: { namespaceSelector: "tenant == 'blue'" } }),
+      ],
+    }));
+    const ingress = sections.find(s => s.title.startsWith('Ingress Rules'))!;
+
+    expect(ingress.items.slice(1)).toEqual([
+      '---',
+      '[~] Kubernetes DNS: Passed — No matching rule; left to later policies and tiers',
+      '[~] Everything in the cluster: Passed — No matching rule; left to later policies and tiers',
+    ]);
+  });
+});

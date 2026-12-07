@@ -387,6 +387,28 @@ function matchEntity(
       });
     }
   }
+
+  // --- domains (ClusterNetworkPolicy) ---
+  if (entity.domains && entity.domains.length > 0) {
+    // Resolving a destination to a domain name needs DNS — not modeled
+    details.push({
+      field: 'domains',
+      matched: false,
+      indeterminate: true,
+      reason: `Rule targets domains ${entity.domains.join(', ')} (domain name matching not supported)`,
+    });
+  }
+
+  // --- nodeSelector (ClusterNetworkPolicy) ---
+  if (entity.nodeSelector) {
+    // Whether an endpoint is a cluster node, and its node labels, are unknown here
+    details.push({
+      field: 'nodeSelector',
+      matched: false,
+      indeterminate: true,
+      reason: `Rule targets nodes matching ${entity.nodeSelector} (node matching not supported)`,
+    });
+  }
 }
 
 /**

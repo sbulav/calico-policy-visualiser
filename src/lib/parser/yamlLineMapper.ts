@@ -125,9 +125,9 @@ function extractRuleRanges(lines: string[], sectionLine: number, sectionIndent: 
     // If we're before the section key's indent, we've left the section.
     // If we're at the same indent but NOT a list item, it's a sibling key.
     if (indent < sectionIndent) break;
-    if (indent === sectionIndent && !trimmed.startsWith('- ')) break;
+    if (indent === sectionIndent && !isListItem(trimmed)) break;
 
-    if (trimmed.startsWith('- ')) {
+    if (isListItem(trimmed)) {
       listItemIndent = indent;
       firstListLine = i;
       break;
@@ -152,7 +152,7 @@ function extractRuleRanges(lines: string[], sectionLine: number, sectionIndent: 
     //   - shallower than the section key, OR
     //   - at the same indent as the section key but NOT a list item (i.e. a sibling key)
     // Note: `- ` at sectionIndent is valid YAML for list items under the section.
-    if (indent < sectionIndent || (indent === sectionIndent && !trimmed.startsWith('- '))) {
+    if (indent < sectionIndent || (indent === sectionIndent && !isListItem(trimmed))) {
       // Close current rule
       if (currentRuleStart !== -1) {
         ranges.push({
@@ -164,7 +164,7 @@ function extractRuleRanges(lines: string[], sectionLine: number, sectionIndent: 
     }
 
     // A new list item at the expected indent starts a new rule
-    if (indent === listItemIndent && trimmed.startsWith('- ')) {
+    if (indent === listItemIndent && isListItem(trimmed)) {
       // Close previous rule
       if (currentRuleStart !== -1) {
         ranges.push({
@@ -189,6 +189,14 @@ function extractRuleRanges(lines: string[], sectionLine: number, sectionIndent: 
   }
 
   return ranges;
+}
+
+/**
+ * A YAML list item: `- value`, or a bare `-` whose mapping starts on the next line.
+ * `trimmed` has its leading whitespace removed already.
+ */
+function isListItem(trimmed: string): boolean {
+  return trimmed.startsWith('- ') || trimmed.trimEnd() === '-';
 }
 
 /**

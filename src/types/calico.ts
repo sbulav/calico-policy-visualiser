@@ -1,6 +1,6 @@
 // Policy types for Calico and Kubernetes NetworkPolicy resources.
 
-export type PolicyKind = 'NetworkPolicy' | 'GlobalNetworkPolicy';
+export type PolicyKind = 'NetworkPolicy' | 'GlobalNetworkPolicy' | 'ClusterNetworkPolicy';
 export type RuleAction = 'Allow' | 'Deny' | 'Log' | 'Pass';
 type PolicyType = 'Ingress' | 'Egress';
 type ProtocolName = 'TCP' | 'UDP' | 'ICMP' | 'ICMPv6' | 'SCTP' | 'UDPLite';
@@ -32,6 +32,10 @@ export interface EntityRule {
   notPorts?: Port[];
   serviceAccounts?: ServiceAccountMatch;
   services?: ServiceMatch;
+  // Destination domain names (ClusterNetworkPolicy `domainNames`; `*.` wildcard prefix).
+  domains?: string[];
+  // Cluster nodes selected by label (ClusterNetworkPolicy `nodes` peer).
+  nodeSelector?: string;
 }
 
 export interface Rule {
@@ -133,7 +137,82 @@ export interface KubernetesNetworkPolicy {
   spec: KubernetesNetworkPolicySpec;
 }
 
-export type PolicySource = 'calico' | 'kubernetes';
+// ClusterNetworkPolicy (policy.networking.k8s.io/v1alpha2) — the Kubernetes
+// Network Policy API's cluster-scoped, tiered policy.
+export type ClusterNetworkPolicyTier = 'Admin' | 'Baseline';
+
+export type ClusterNetworkPolicyAction = 'Accept' | 'Deny' | 'Pass';
+
+export interface ClusterNetworkPolicyPodSelector {
+  namespaceSelector?: KubernetesLabelSelector;
+  podSelector?: KubernetesLabelSelector;
+}
+
+// Exactly one of `namespaces` or `pods` is set.
+export interface ClusterNetworkPolicySubject {
+  namespaces?: KubernetesLabelSelector;
+  pods?: ClusterNetworkPolicyPodSelector;
+}
+
+// Exactly one field is set. `nodes`, `networks` and `domainNames` are egress-only.
+export interface ClusterNetworkPolicyPeer {
+  namespaces?: KubernetesLabelSelector;
+  pods?: ClusterNetworkPolicyPodSelector;
+  nodes?: KubernetesLabelSelector;
+  networks?: string[];
+  domainNames?: string[];
+}
+
+// Exactly one of `number` or `range` is set.
+export interface ClusterNetworkPolicyPort {
+  number?: number;
+  range?: { start: number; end: number };
+}
+
+interface ClusterNetworkPolicyPortProtocol {
+  destinationPort?: ClusterNetworkPolicyPort;
+}
+
+// Exactly one field is set.
+export interface ClusterNetworkPolicyProtocol {
+  tcp?: ClusterNetworkPolicyPortProtocol;
+  udp?: ClusterNetworkPolicyPortProtocol;
+  sctp?: ClusterNetworkPolicyPortProtocol;
+  destinationNamedPort?: string;
+}
+
+export interface ClusterNetworkPolicyIngressRule {
+  name?: string;
+  action?: ClusterNetworkPolicyAction;
+  from?: ClusterNetworkPolicyPeer[];
+  protocols?: ClusterNetworkPolicyProtocol[];
+}
+
+export interface ClusterNetworkPolicyEgressRule {
+  name?: string;
+  action?: ClusterNetworkPolicyAction;
+  to?: ClusterNetworkPolicyPeer[];
+  protocols?: ClusterNetworkPolicyProtocol[];
+}
+
+export interface ClusterNetworkPolicySpec {
+  tier?: ClusterNetworkPolicyTier;
+  priority?: number;
+  subject?: ClusterNetworkPolicySubject;
+  ingress?: ClusterNetworkPolicyIngressRule[];
+  egress?: ClusterNetworkPolicyEgressRule[];
+}
+
+export interface ClusterNetworkPolicy {
+  apiVersion: string;
+  kind: 'ClusterNetworkPolicy';
+  metadata: PolicyMetadata;
+  spec: ClusterNetworkPolicySpec;
+}
+
+export type PolicySource = 'calico' | 'kubernetes' | 'clusterNetworkPolicy';
+
+export type PolicyDefault = 'deny' | 'allow' | 'none' | 'pass';
 
 export interface ResolvedPolicyBase {
   apiVersion: string;
@@ -148,8 +227,10 @@ export interface ResolvedPolicyBase {
   types: PolicyType[];
   ingressRules: Rule[];
   egressRules: Rule[];
-  ingressDefault: 'deny' | 'allow' | 'none';
-  egressDefault: 'deny' | 'allow' | 'none';
+  // What happens to traffic no rule matched. `pass` (ClusterNetworkPolicy) means
+  // there is no implicit deny: evaluation falls through to later policies/tiers.
+  ingressDefault: PolicyDefault;
+  egressDefault: PolicyDefault;
 }
 
 export interface ResolvedCalicoPolicy extends ResolvedPolicyBase {
@@ -162,5 +243,10 @@ export interface ResolvedKubernetesPolicy extends ResolvedPolicyBase {
   policySource: 'kubernetes';
 }
 
+export interface ResolvedClusterNetworkPolicy extends ResolvedPolicyBase {
+  raw: ClusterNetworkPolicy;
+  policySource: 'clusterNetworkPolicy';
+}
+
 // Resolved policy info for visualization
-export type ResolvedPolicy = ResolvedCalicoPolicy | ResolvedKubernetesPolicy;
+export type ResolvedPolicy = ResolvedCalicoPolicy | ResolvedKubernetesPolicy | ResolvedClusterNetworkPolicy;

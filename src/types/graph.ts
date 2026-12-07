@@ -21,6 +21,10 @@ export interface RuleDetail {
   notPorts?: string[];
   services?: { name: string; namespace: string };
   serviceAccounts?: { names?: string[]; selector?: string };
+  // Destination domain names (ClusterNetworkPolicy)
+  domains?: string[];
+  // Cluster nodes selected by label (ClusterNetworkPolicy)
+  nodeSelector?: string;
   description: string;
   // Opposite-side entity data (destination for ingress, source for egress)
   dstPorts?: string[];
@@ -33,7 +37,8 @@ export interface RuleDetail {
   sourceRange?: SourceRange;
 }
 
-export type InferredState = 'allowed' | 'denied' | 'uncertain';
+// `passed` — no rule decides; the traffic is left to later policies and tiers
+export type InferredState = 'allowed' | 'denied' | 'uncertain' | 'passed';
 
 export interface InferredStatus {
   label: string;
@@ -48,8 +53,13 @@ export interface CategoryGroup {
   hasAllow: boolean;
   hasDeny: boolean;
   hasLog: boolean;
+  hasPass: boolean;
   inferredStatuses?: InferredStatus[];
 }
+
+// What happens to traffic that no rule decides. `pass` means the policy leaves
+// it to later policies and tiers (ClusterNetworkPolicy has no implicit deny).
+export type EffectiveDefault = 'allow' | 'deny' | 'pass';
 
 export interface PolicyNodeData {
   policySource: PolicySource;
@@ -63,8 +73,8 @@ export interface PolicyNodeData {
   serviceAccountSelector?: string;
   ingressDefault: string;
   egressDefault: string;
-  effectiveIngressDefault: 'allow' | 'deny';
-  effectiveEgressDefault: 'allow' | 'deny';
+  effectiveIngressDefault: EffectiveDefault;
+  effectiveEgressDefault: EffectiveDefault;
   // Policy-level flags
   applyOnForward?: boolean;
   preDNAT?: boolean;
@@ -79,6 +89,9 @@ export interface RuleNodeData {
   direction: 'ingress' | 'egress';
   groups: CategoryGroup;
   unmanaged?: boolean;
+  // The policy has no rules for this direction and leaves its traffic to
+  // later policies and tiers instead of allowing it
+  unmanagedPassesOn?: boolean;
   // Index signature for React Flow compatibility
   [key: string]: unknown;
 }

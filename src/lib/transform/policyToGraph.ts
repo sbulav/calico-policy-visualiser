@@ -1,6 +1,6 @@
 import { MarkerType, type Node, type Edge } from '@xyflow/react';
-import type { ResolvedPolicy, Rule, EntityRule } from '../../types/calico';
-import type { RuleCategory, RuleDetail, SourceRange, InferredState, InferredStatus, CategoryGroup, PolicyNodeData, RuleNodeData, PolicyEdgeData } from '../../types/graph';
+import type { ResolvedPolicy, Rule, EntityRule, PolicyDefault } from '../../types/calico';
+import type { RuleCategory, RuleDetail, SourceRange, InferredState, InferredStatus, CategoryGroup, EffectiveDefault, PolicyNodeData, RuleNodeData, PolicyEdgeData } from '../../types/graph';
 import type { RuleLineRanges } from '../parser/yamlLineMapper';
 import { getRuleEntities, formatPorts, summarizeNets, type RuleDirection } from '../ruleDescription';
 import { cidrContainsIp, coversAllPrivateRanges } from '../ipUtils';
@@ -19,6 +19,11 @@ function classifyRule(entity: EntityRule | undefined, policyNamespace?: string):
 
   // Services are K8s-native cluster resources → in cluster
   if (entity.services) {
+    return 'inCluster';
+  }
+
+  // Cluster nodes selected by label → in cluster
+  if (entity.nodeSelector) {
     return 'inCluster';
   }
 
@@ -67,6 +72,14 @@ function describeRule(rule: Rule, direction: RuleDirection, sourceRange?: Source
 
   if (entity?.nets && entity.nets.length > 0) {
     parts.push(`to ${summarizeNets(entity.nets, 'CIDRs')}`);
+  }
+
+  if (entity?.domains && entity.domains.length > 0) {
+    parts.push(`domains: ${entity.domains.join(', ')}`);
+  }
+
+  if (entity?.nodeSelector) {
+    parts.push(`nodes: ${entity.nodeSelector}`);
   }
 
   if (entity?.selector) {
@@ -120,6 +133,8 @@ function describeRule(rule: Rule, direction: RuleDirection, sourceRange?: Source
     notPorts: entity?.notPorts ? formatPorts(entity.notPorts) : undefined,
     services: entity?.services,
     serviceAccounts: entity?.serviceAccounts,
+    domains: entity?.domains,
+    nodeSelector: entity?.nodeSelector,
     description: parts.join(' '),
     // Opposite-side data
     dstPorts: direction === 'ingress' && opposite?.ports ? formatPorts(opposite.ports) : undefined,
@@ -249,8 +264,8 @@ function ruleIsUnrestricted(rule: Rule, direction: RuleDirection): boolean {
 export function computeEffectiveDefault(
   rules: Rule[],
   direction: RuleDirection,
-  baseDefault: 'allow' | 'deny' | 'none',
-): 'allow' | 'deny' {
+  baseDefault: PolicyDefault,
+): EffectiveDefault {
   let seenRestrictedDeny = false;
 
   // Walk rules in Calico evaluation order
@@ -261,6 +276,10 @@ export function computeEffectiveDefault(
       continue;
     }
 
+    // Where unmatched traffic already falls through (ClusterNetworkPolicy), a
+    // catch-all Pass hands everything left to the next tier: later rules never apply.
+    if (rule.action === 'Pass' && baseDefault === 'pass') return 'pass';
+
     // Log and Pass are transparent — don't resolve
     if (rule.action === 'Log' || rule.action === 'Pass') continue;
 
@@ -270,8 +289,9 @@ export function computeEffectiveDefault(
     if (rule.action === 'Deny') return 'deny';
   }
 
-  // No catch-all found — fall back to the Calico implicit default
-  return baseDefault === 'allow' ? 'allow' : 'deny';
+  // No catch-all found — fall back to the policy's own default
+  // ('none' is treated as the implicit deny).
+  return baseDefault === 'none' ? 'deny' : baseDefault;
 }
 
 /**
@@ -305,9 +325,20 @@ export function hasDenyBeforeCatchAll(
  * Infer DNS and cluster-wide access status by walking rules in order.
  * Returns inferred statuses for the "In Cluster" category block.
  */
-export function inferClusterStatuses(rules: Rule[], direction: RuleDirection): InferredStatus[] {
+export function inferClusterStatuses(
+  rules: Rule[],
+  direction: RuleDirection,
+  baseDefault: PolicyDefault = 'deny',
+): InferredStatus[] {
   const statuses: InferredStatus[] = [];
   const loggedSuffix = ' (traffic is also logged)';
+  // Where the policy has no implicit deny (ClusterNetworkPolicy), traffic that
+  // no rule decides is handed to later policies and tiers.
+  const fallsThrough = baseDefault === 'pass';
+  const unresolvedReason = fallsThrough
+    ? 'No matching rule; left to later policies and tiers'
+    : 'No matching rule found; depends on policy default';
+  const passedDnsReason = 'Pass rule leaves DNS to later policies and tiers';
 
   // --- DNS inference ---
   let dnsResolved = false;
@@ -333,6 +364,10 @@ export function inferClusterStatuses(rules: Rule[], direction: RuleDirection): I
         dnsResolved = true;
         dnsState = 'denied';
         dnsReason = 'Explicit deny rule matches DNS';
+      } else if (rule.action === 'Pass' && fallsThrough) {
+        dnsResolved = true;
+        dnsState = 'passed';
+        dnsReason = passedDnsReason;
       }
       continue;
     }
@@ -351,12 +386,17 @@ export function inferClusterStatuses(rules: Rule[], direction: RuleDirection): I
         dnsResolved = true;
         dnsState = 'allowed';
         dnsReason = 'Allowed by unrestricted allow rule';
+      } else if (rule.action === 'Pass' && fallsThrough) {
+        dnsResolved = true;
+        dnsState = 'passed';
+        dnsReason = passedDnsReason;
       }
     }
   }
 
   if (!dnsResolved) {
-    dnsReason = 'No matching rule found; depends on policy default';
+    if (fallsThrough) dnsState = 'passed';
+    dnsReason = unresolvedReason;
   }
   if (dnsLogged) {
     dnsReason += loggedSuffix;
@@ -390,6 +430,10 @@ export function inferClusterStatuses(rules: Rule[], direction: RuleDirection): I
         clusterResolved = true;
         clusterState = 'denied';
         clusterReason = 'Broad deny blocks all cluster traffic';
+      } else if (rule.action === 'Pass' && fallsThrough) {
+        clusterResolved = true;
+        clusterState = 'passed';
+        clusterReason = 'Pass rule leaves cluster traffic to later policies and tiers';
       }
     }
 
@@ -411,7 +455,8 @@ export function inferClusterStatuses(rules: Rule[], direction: RuleDirection): I
   }
 
   if (!clusterResolved) {
-    clusterReason = 'No matching rule found; depends on policy default';
+    if (fallsThrough) clusterState = 'passed';
+    clusterReason = unresolvedReason;
   }
   if (clusterLogged) {
     clusterReason += loggedSuffix;
@@ -568,6 +613,7 @@ interface DirectionGroup {
   hasAllow: boolean;
   hasDeny: boolean;
   hasLog: boolean;
+  hasPass: boolean;
 }
 
 type DirectionGroups = Map<RuleCategory, DirectionGroup>;
@@ -589,13 +635,14 @@ function groupRulesByCategory(
     const detail = describeRule(rule, direction, range);
 
     if (!groups.has(category)) {
-      groups.set(category, { rules: [], hasAllow: false, hasDeny: false, hasLog: false });
+      groups.set(category, { rules: [], hasAllow: false, hasDeny: false, hasLog: false, hasPass: false });
     }
     const group = groups.get(category)!;
     group.rules.push(detail);
     if (rule.action === 'Allow') group.hasAllow = true;
     if (rule.action === 'Deny') group.hasDeny = true;
     if (rule.action === 'Log') group.hasLog = true;
+    if (rule.action === 'Pass') group.hasPass = true;
   }
 
   return groups;
@@ -656,7 +703,8 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
     const managed = isManaged !== false;
 
     // Compute inferred statuses only for managed directions (unmanaged has no rules to infer from)
-    const clusterInferred = managed ? inferClusterStatuses(allRules, direction) : undefined;
+    const baseDefault = direction === 'ingress' ? policy.ingressDefault : policy.egressDefault;
+    const clusterInferred = managed ? inferClusterStatuses(allRules, direction, baseDefault) : undefined;
     const namespaceInferred = managed ? inferNamespaceStatuses(allRules, direction, policyNamespace) : undefined;
 
     let y = 50;
@@ -681,6 +729,7 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
         hasAllow: group?.hasAllow ?? false,
         hasDeny: group?.hasDeny ?? false,
         hasLog: group?.hasLog ?? false,
+        hasPass: group?.hasPass ?? false,
         inferredStatuses: inferredForCategory,
       };
 
@@ -707,6 +756,7 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
       //    transparent (don't allow/deny):
       //      Allow only / Allow+Log → green    Deny only / Deny+Log → red
       //      Allow+Deny / All three → amber    Log only → amber (diagnostic, no verdict)
+      //    Pass with no Allow/Deny → blue (the decision is deferred to later policies)
       let edgeColor: string;
       let edgeStyle: Edge['style'];
       let edgeAnimated: boolean;
@@ -723,19 +773,22 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
         edgeAnimated = false;
         edgeData = { action: 'Allow', rules: [], category };
       } else {
-        const { hasAllow, hasDeny, hasLog, rules } = group!;
-        const logOnly = hasLog && !hasAllow && !hasDeny;
+        const { hasAllow, hasDeny, hasLog, hasPass, rules } = group!;
+        const passOnly = hasPass && !hasAllow && !hasDeny;
+        const logOnly = hasLog && !hasAllow && !hasDeny && !hasPass;
 
-        edgeColor = logOnly
-          ? '#f59e0b' // amber for log-only (no traffic decision)
-          : hasDeny && hasAllow
-            ? '#f59e0b' // amber for mixed allow+deny
-            : hasDeny
-              ? '#ef4444' // red for deny
-              : '#22c55e'; // green for allow
+        edgeColor = passOnly
+          ? '#3b82f6' // blue for pass (decision deferred to later policies)
+          : logOnly
+            ? '#f59e0b' // amber for log-only (no traffic decision)
+            : hasDeny && hasAllow
+              ? '#f59e0b' // amber for mixed allow+deny
+              : hasDeny
+                ? '#ef4444' // red for deny
+                : '#22c55e'; // green for allow
         edgeStyle = { stroke: edgeColor, strokeWidth: 2 };
         edgeAnimated = true;
-        edgeData = { action: logOnly ? 'Log' : hasDeny ? 'Deny' : 'Allow', rules, category };
+        edgeData = { action: passOnly ? 'Pass' : logOnly ? 'Log' : hasDeny ? 'Deny' : 'Allow', rules, category };
       }
 
       const edgeBase = {

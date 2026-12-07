@@ -78,7 +78,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NODE_IMAGE=${{ vars.NODE_IMAGE || 'node:22-alpine' }}
-            NGINX_IMAGE=${{ vars.NGINX_IMAGE || 'nginx:1.27-alpine' }}
+            NGINX_IMAGE=${{ vars.NGINX_IMAGE || 'nginx:1.30-alpine' }}
             VERSION=${{ steps.meta.outputs.version }}
             VCS_REF=${{ github.sha }}
           cache-from: type=gha

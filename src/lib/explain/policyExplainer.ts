@@ -149,6 +149,32 @@ function describeDefault(rules: Rule[], direction: RuleDirection, baseDefault: P
   return `${label} default: DENY (all ${direction} traffic not matched by a rule is denied)`;
 }
 
+// What happens to traffic in a direction the policy has no rules for.
+// A Calico or Kubernetes policy does not select that traffic at all; a
+// ClusterNetworkPolicy (pass default) makes no decision and leaves it to
+// later policies and tiers.
+function describeUnmanaged(direction: RuleDirection, baseDefault: PolicyDefault): { defaultText: string; section: ExplanationSection } {
+  const label = direction === 'ingress' ? 'Ingress' : 'Egress';
+  if (baseDefault === 'pass') {
+    return {
+      defaultText: `${label}: No rules — this policy leaves all ${direction} traffic to later policies and tiers`,
+      section: {
+        title: `${label} (no rules)`,
+        items: [`[~] No decision — this policy leaves all ${direction} traffic to later policies and tiers`],
+        type: direction,
+      },
+    };
+  }
+  return {
+    defaultText: `${label}: Not managed by this policy`,
+    section: {
+      title: `${label} (not managed)`,
+      items: [`[+] All traffic allowed — this policy does not restrict ${direction}`],
+      type: direction,
+    },
+  };
+}
+
 type InferredStatus = ReturnType<typeof inferClusterStatuses>[number];
 
 const INFERRED_STATE_TEXT: Record<InferredStatus['state'], { icon: string; label: string }> = {
@@ -250,13 +276,15 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
   } // end if (policy.policySource === 'calico')
 
   // Defaults — show implicit deny behavior for managed directions.
+  const unmanagedIngress = describeUnmanaged('ingress', policy.ingressDefault);
+  const unmanagedEgress = describeUnmanaged('egress', policy.egressDefault);
   const defaultItems: string[] = [
     policy.types.includes('Ingress')
       ? describeDefault(policy.ingressRules, 'ingress', policy.ingressDefault)
-      : 'Ingress: Not managed by this policy',
+      : unmanagedIngress.defaultText,
     policy.types.includes('Egress')
       ? describeDefault(policy.egressRules, 'egress', policy.egressDefault)
-      : 'Egress: Not managed by this policy',
+      : unmanagedEgress.defaultText,
   ];
   sections.push({
     title: 'Default Behavior',
@@ -282,11 +310,7 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
       type: 'ingress',
     });
   } else {
-    sections.push({
-      title: 'Ingress (not managed)',
-      items: ['[+] All traffic allowed — this policy does not restrict ingress'],
-      type: 'ingress',
-    });
+    sections.push(unmanagedIngress.section);
   }
 
   // Egress rules — always shown
@@ -307,11 +331,7 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
       type: 'egress',
     });
   } else {
-    sections.push({
-      title: 'Egress (not managed)',
-      items: ['[+] All traffic allowed — this policy does not restrict egress'],
-      type: 'egress',
-    });
+    sections.push(unmanagedEgress.section);
   }
 
   return sections;

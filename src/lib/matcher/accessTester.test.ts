@@ -300,6 +300,21 @@ describe('testAccess', () => {
       expect(result.appliedDefault).toBe(true);
       expect(result.decisiveRuleIndex).toBeNull();
     });
+
+    it('passes on a direction the policy has no rules for instead of allowing it', () => {
+      const policy = makePolicy({
+        types: ['Ingress'],
+        ingressDefault: 'pass',
+        egressDefault: 'pass',
+        ingressRules: [
+          { action: 'Deny', source: { nets: ['10.0.0.0/8'] } },
+        ],
+      });
+      const result = testAccess(policy, 'egress', { ip: '192.168.1.1' });
+      expect(result.verdict).toBe('passed');
+      expect(result.reason).toBe('Policy has no egress rules — egress is left to later policies and tiers');
+      expect(result.appliedDefault).toBe(true);
+    });
   });
 
   // --- ClusterNetworkPolicy peers the tester cannot resolve ---

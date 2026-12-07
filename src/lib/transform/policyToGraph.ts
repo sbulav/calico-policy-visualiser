@@ -760,6 +760,7 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
         direction,
         groups: groupData,
         unmanaged: !managed || undefined,
+        unmanagedPassesOn: (!managed && baseDefault === 'pass') || undefined,
       };
 
       nodes.push({
@@ -771,7 +772,9 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
       });
 
       // Determine edge appearance for this category:
-      //  - Unmanaged direction: green solid edge (traffic is allowed through)
+      //  - Unmanaged direction: green solid edge (traffic is allowed through),
+      //    or blue when the policy passes it on (a ClusterNetworkPolicy
+      //    direction without rules leaves the decision to later policies)
       //  - Managed but empty category: dimmed dashed edge
       //  - Active category: color reflects the actual verdict. Log rules are
       //    transparent (don't allow/deny):
@@ -784,10 +787,11 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
       let edgeData: PolicyEdgeData;
 
       if (!managed) {
-        edgeColor = '#22c55e';
+        const passesOn = baseDefault === 'pass';
+        edgeColor = passesOn ? '#3b82f6' : '#22c55e';
         edgeStyle = { stroke: edgeColor, strokeWidth: 2 };
         edgeAnimated = true;
-        edgeData = { action: 'Allow', rules: [], category };
+        edgeData = { action: passesOn ? 'Pass' : 'Allow', rules: [], category };
       } else if (isEmpty) {
         edgeColor = '#475569';
         edgeStyle = { stroke: edgeColor, strokeWidth: 1, strokeDasharray: '6 4', opacity: 0.4 };

@@ -684,7 +684,7 @@ function makeClusterNetworkPolicy(
     order: 10,
     types: ['Ingress'],
     ingressDefault: 'pass',
-    egressDefault: 'allow',
+    egressDefault: 'pass',
     ...overrides,
   });
 }
@@ -710,7 +710,18 @@ describe('explainPolicy — ClusterNetworkPolicy', () => {
 
     expect(defaults).toEqual([
       'Ingress default: PASS (ingress traffic not matched by a rule is left to later policies and tiers)',
-      'Egress: Not managed by this policy',
+      'Egress: No rules — this policy leaves all egress traffic to later policies and tiers',
+    ]);
+  });
+
+  it('does not describe a direction without rules as allowed', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({
+      ingressRules: [makeRule({ action: 'Deny' })],
+    }));
+    const egress = sections.find(s => s.title === 'Egress (no rules)')!;
+
+    expect(egress.items).toEqual([
+      '[~] No decision — this policy leaves all egress traffic to later policies and tiers',
     ]);
   });
 

@@ -45,6 +45,16 @@ export function testAccess(
   // Check if this direction is even managed by the policy
   const directionType = direction === 'ingress' ? 'Ingress' : 'Egress';
   if (!policy.types.includes(directionType as 'Ingress' | 'Egress')) {
+    if (baseDefault === 'pass') {
+      // A ClusterNetworkPolicy without rules for this direction decides nothing
+      return {
+        verdict: 'passed',
+        reason: `Policy has no ${direction} rules — ${direction} is left to later policies and tiers`,
+        trace: [],
+        decisiveRuleIndex: null,
+        appliedDefault: true,
+      };
+    }
     return {
       verdict: 'allowed',
       reason: `Policy does not manage ${direction} traffic — all ${direction} is implicitly allowed`,

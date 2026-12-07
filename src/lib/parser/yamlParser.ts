@@ -458,8 +458,11 @@ function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
     types,
     ingressRules,
     egressRules,
-    ingressDefault: ingressRules.length > 0 ? 'pass' : 'allow',
-    egressDefault: egressRules.length > 0 ? 'pass' : 'allow',
+    // No implicit deny in either direction: traffic this policy does not
+    // match, including every packet of a direction without rules, is left to
+    // later policies and tiers.
+    ingressDefault: 'pass',
+    egressDefault: 'pass',
   };
 
   warnings.push(

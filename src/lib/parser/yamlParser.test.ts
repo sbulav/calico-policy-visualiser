@@ -1752,7 +1752,8 @@ spec:
 
     expect(result.error).toBeNull();
     expect(result.policy!.ingressDefault).toBe('pass');
-    expect(result.policy!.egressDefault).toBe('allow');
+    // No egress rules: the policy makes no egress decision either
+    expect(result.policy!.egressDefault).toBe('pass');
   });
 
   it('rejects other kinds under the ClusterNetworkPolicy apiVersion', () => {

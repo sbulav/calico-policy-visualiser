@@ -89,6 +89,9 @@ export interface RuleNodeData {
   direction: 'ingress' | 'egress';
   groups: CategoryGroup;
   unmanaged?: boolean;
+  // The policy has no rules for this direction and leaves its traffic to
+  // later policies and tiers instead of allowing it
+  unmanagedPassesOn?: boolean;
   // Index signature for React Flow compatibility
   [key: string]: unknown;
 }

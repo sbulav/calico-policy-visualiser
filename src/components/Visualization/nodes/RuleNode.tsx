@@ -490,7 +490,7 @@ function RuleNodeComponent({ data }: RuleNodeComponentProps) {
         {/* Rules */}
         <div className="px-3 py-2 space-y-1.5">
           {groups.rules.length === 0 && data.unmanaged && (
-            <div className="text-[11px] px-2.5 py-2 text-center text-green-400/80 font-semibold">
+            <div className={`text-[11px] px-2.5 py-2 text-center font-semibold ${data.unmanagedPassesOn ? 'text-blue-400/80' : 'text-green-400/80'}`}>
               {getUnmanagedPlaceholder(data.category)}
             </div>
           )}

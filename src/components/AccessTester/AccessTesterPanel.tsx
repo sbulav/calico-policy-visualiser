@@ -88,7 +88,7 @@ function VerdictBadge({ verdict }: { verdict: AccessTestResult['verdict'] }) {
   const config = {
     allowed: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-400', label: 'ALLOWED' },
     denied: { bg: 'bg-red-500/20', border: 'border-red-500/40', text: 'text-red-400', label: 'DENIED' },
-    passed: { bg: 'bg-blue-500/20', border: 'border-blue-500/40', text: 'text-blue-400', label: 'PASSED TO NEXT TIER' },
+    passed: { bg: 'bg-blue-500/20', border: 'border-blue-500/40', text: 'text-blue-400', label: 'PASSED ON' },
     unknown: { bg: 'bg-amber-500/20', border: 'border-amber-500/40', text: 'text-amber-400', label: 'UNKNOWN' },
   }[verdict];
 

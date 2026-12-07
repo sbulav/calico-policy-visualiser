@@ -1067,13 +1067,29 @@ describe('policyToGraph — ClusterNetworkPolicy', () => {
     const policy = makeClusterNetworkPolicy({
       types: ['Ingress'],
       ingressRules: [makeRule({ action: 'Deny', source: { namespaceSelector: "team == 'a'" } })],
-      egressDefault: 'allow',
     });
     const { nodes } = policyToGraph(policy);
 
     const data = nodes.find(n => n.id === 'policy-center')!.data as unknown as PolicyNodeData;
     expect(data.effectiveIngressDefault).toBe('pass');
-    expect(data.effectiveEgressDefault).toBe('allow');
+    expect(data.effectiveEgressDefault).toBe('pass');
+  });
+
+  it('draws a direction without rules as passed on, not allowed', () => {
+    const policy = makeClusterNetworkPolicy({
+      types: ['Ingress'],
+      ingressRules: [makeRule({ action: 'Deny', source: { namespaceSelector: "team == 'a'" } })],
+    });
+    const { nodes, edges } = policyToGraph(policy);
+
+    const egressEdges = edges.filter(e => e.source === 'policy-center');
+    expect(egressEdges).toHaveLength(3);
+    for (const edge of egressEdges) {
+      expect((edge.data as unknown as PolicyEdgeData).action).toBe('Pass');
+      expect(edge.style?.stroke).toBe('#3b82f6');
+    }
+    const egressNode = nodes.find(n => n.id === 'egress-inCluster')!;
+    expect((egressNode.data as unknown as RuleNodeData).unmanagedPassesOn).toBe(true);
   });
 
   it('reports a pass default when a catch-all Pass rule comes before a catch-all Deny', () => {

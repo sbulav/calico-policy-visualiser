@@ -1788,6 +1788,23 @@ spec:
     expect(result.error).toBe('Missing metadata.name');
   });
 
+  it('reports a metadata.name that is not a string', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
+kind: ClusterNetworkPolicy
+metadata:
+  name: {app: web}
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces: {}
+`;
+    const result = parseYaml(yaml);
+
+    expect(result.policy).toBeNull();
+    expect(result.error).toBe('metadata.name must be a string');
+  });
+
   it('rejects a tier other than Admin or Baseline', () => {
     const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy

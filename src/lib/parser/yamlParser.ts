@@ -390,6 +390,9 @@ function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
   if (!rawDoc.metadata?.name) {
     throw new Error('Missing metadata.name');
   }
+  if (typeof rawDoc.metadata.name !== 'string') {
+    throw new Error('metadata.name must be a string');
+  }
 
   const spec = (doc.spec ?? {}) as ClusterNetworkPolicySpec;
   if (spec.tier === undefined || spec.tier === null) {

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-07
+
 ### Added
 
 - Keyboard support: the panel dividers are focusable separators that resize with the arrow keys, Home and End; rule cards and trace rows highlight their YAML lines on focus as well as on hover; each example in the Examples dialog is a button.

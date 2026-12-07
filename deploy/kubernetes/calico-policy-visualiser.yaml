@@ -24,7 +24,7 @@ spec:
       containers:
         - name: app
           # Pin a release tag so rollouts are reproducible; bump it on upgrade.
-          image: ghcr.io/sbulav/calico-policy-visualiser:0.10.0
+          image: ghcr.io/sbulav/calico-policy-visualiser:0.11.0
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

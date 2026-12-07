@@ -48,7 +48,7 @@ The Dockerfile supports private base-image mirrors without changing the file:
 ```sh
 docker build \
   --build-arg NODE_IMAGE=your-registry/node:22-alpine \
-  --build-arg NGINX_IMAGE=your-registry/nginx:1.27-alpine \
+  --build-arg NGINX_IMAGE=your-registry/nginx:1.30-alpine \
   -t calico-policy-visualiser .
 ```
 
@@ -58,7 +58,7 @@ docker build \
 kubectl apply -f deploy/kubernetes/calico-policy-visualiser.yaml
 ```
 
-The example creates a `Deployment` and `ClusterIP` `Service` on port 80. Copy `deploy/kubernetes/ingress.example.yaml` if you want to expose it through an ingress controller.
+The example creates a `Deployment` and `ClusterIP` `Service` on port 80. The container runs as a non-root user with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile; nginx writes its temporary files to `emptyDir` volumes. The image tag is pinned to a release, so bump it when you upgrade. Copy `deploy/kubernetes/ingress.example.yaml` if you want to expose it through an ingress controller.
 
 ### With Nix
 
@@ -92,9 +92,9 @@ Or use one of the sample buttons to load a built-in example. You can also type o
 In the graph:
 - Drag nodes to rearrange.
 - Zoom with mouse wheel or on-screen controls.
-- Hover rule cards to highlight the corresponding YAML lines.
+- Hover rule cards, or focus them with Tab, to highlight the corresponding YAML lines.
 
-Resize panels by dragging the divider handles. Collapse the explanation panel with its toggle.
+Resize panels by dragging the divider handles, or focus a handle and use the arrow keys (Home and End jump to the limits). Collapse the explanation panel with its toggle.
 
 Example: load the NetworkPolicy sample. One ingress rule appears in the "In Cluster" group. The edge is green (Allow). The explanation panel shows "[ALLOW] incoming TCP to port 6379 (Redis)".
 
@@ -121,6 +121,7 @@ https://sbulav.github.io/calico-visualiser/#policy=lz:N4Igzg9gTgpgBAHjAJgQwE4EsB
 
 Notes:
 
+- `?url=` does not fetch on its own: the app shows the URL and fetches it only after you confirm. Only `http` and `https` URLs are accepted.
 - `?url=` requires the remote server to allow cross-origin requests (CORS).
 - Inline `?policy=` is limited by URL length. To avoid proxy and browser limits, treat ~2 KB total URL as a safe ceiling and prefer `?url=` for larger policies.
 - `?policy=lz:` is compressed and more space-efficient, but still subject to URL length limits.

@@ -35,7 +35,8 @@ export function policyReducer(state: PolicyState, action: PolicyAction): PolicyS
     case 'SET_YAML':
       return { ...state, yamlContent: action.payload };
     case 'SET_POLICY':
-      return { ...state, policy: action.payload.policy, ruleLineRanges: action.payload.ruleLineRanges, parseError: null, parseWarnings: action.payload.warnings };
+      // Line ranges from the previous parse no longer match the YAML, so drop any highlight.
+      return { ...state, policy: action.payload.policy, ruleLineRanges: action.payload.ruleLineRanges, parseError: null, parseWarnings: action.payload.warnings, highlightedLines: null };
     case 'SET_ERROR':
       // Preserve the last valid policy/ruleLineRanges so the visualization
       // stays visible while the user is mid-edit with temporarily invalid YAML.

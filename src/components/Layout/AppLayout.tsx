@@ -1,18 +1,35 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+
 import { ReactFlowProvider } from '@xyflow/react';
+
 import YamlViewer from '../Editor/YamlViewer';
 import PolicyFlow from '../Visualization/PolicyFlow';
 import PolicyExplanation from '../Explanation/PolicyExplanation';
-import ExamplesModal from './ExamplesModal';
-import UrlPolicyModal from './UrlPolicyModal';
-import AccessTesterPanel from '../AccessTester/AccessTesterPanel';
 import { usePolicyState, usePolicyDispatch } from '../../context/usePolicyContext';
 import { parseYaml } from '../../lib/parser/yamlParser';
-import { decodePolicyParam, MAX_POLICY_YAML_CHARS } from '../../lib/urlPolicy';
+import {
+  decodePolicyParam,
+  MAX_POLICY_YAML_CHARS,
+  parsePolicyFetchUrl,
+  PolicyTooLargeError,
+  readTextWithLimit,
+} from '../../lib/urlPolicy';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { useResizeHandle } from '../../hooks/useResizeHandle';
 import type { SamplePolicy } from '../../samples';
 import { SAMPLE_POLICIES } from '../../samples';
+
+// Panels and dialogs that are not visible on first paint load on demand.
+const AccessTesterPanel = lazy(() => import('../AccessTester/AccessTesterPanel'));
+const ExamplesModal = lazy(() => import('./ExamplesModal'));
+const UrlPolicyModal = lazy(() => import('./UrlPolicyModal'));
+
+const FETCH_TIMEOUT_MS = 15_000;
+
+type UrlModalState = {
+  initialUrl: string;
+  fromDeepLink: boolean;
+};
 
 function parseParams(raw: string, plusAsSpace: boolean) {
   const params: Record<string, string> = {};
@@ -70,23 +87,23 @@ export default function AppLayout() {
   const urlLoadControllerRef = useRef<AbortController | null>(null);
   const [explanationCollapsed, setExplanationCollapsed] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
-  const [urlModalOpen, setUrlModalOpen] = useState(false);
+  const [urlModal, setUrlModal] = useState<UrlModalState | null>(null);
   const [testerOpen, setTesterOpen] = useState(false);
 
   const {
     size: leftPanelWidth,
     isResizing,
-    handleResizeStart,
+    separatorProps: leftSeparatorProps,
   } = useResizeHandle(350, { axis: 'x', min: 250, max: 600 });
   const {
     size: explanationHeight,
     isResizing: isResizingExplanation,
-    handleResizeStart: handleExplanationResizeStart,
+    separatorProps: explanationSeparatorProps,
   } = useResizeHandle(208, { axis: 'y', min: 80, max: getExplanationMaxHeight, inverted: true });
   const {
     size: rightPanelWidth,
     isResizing: isResizingRight,
-    handleResizeStart: handleRightResizeStart,
+    separatorProps: rightSeparatorProps,
   } = useResizeHandle(320, { axis: 'x', min: 260, max: 500, inverted: true });
 
   // Parse YAML and dispatch the result (policy or error) to state.
@@ -110,11 +127,22 @@ export default function AppLayout() {
     parseAndDispatch(yamlContent);
   }, [dispatch, parseAndDispatch, debouncedParse]);
 
-  const fetchAndLoadUrl = useCallback(async (url: string) => {
+  const fetchAndLoadUrl = useCallback(async (rawUrl: string) => {
     urlLoadControllerRef.current?.abort();
+
+    const { url, error: urlError } = parsePolicyFetchUrl(rawUrl, window.location.href);
+    if (!url) {
+      dispatch({ type: 'SET_ERROR', payload: urlError ?? 'Policy URL is not valid.' });
+      return;
+    }
+
     const controller = new AbortController();
     urlLoadControllerRef.current = controller;
-    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, FETCH_TIMEOUT_MS);
 
     try {
       const response = await fetch(url, {
@@ -130,17 +158,25 @@ export default function AppLayout() {
 
       const contentLength = Number(response.headers.get('content-length'));
       if (Number.isFinite(contentLength) && contentLength > MAX_POLICY_YAML_CHARS) {
-        throw new Error('Fetched policy is too large.');
+        throw new PolicyTooLargeError();
       }
 
-      const yamlContent = await response.text();
-      if (yamlContent.length > MAX_POLICY_YAML_CHARS) {
-        throw new Error('Fetched policy is too large.');
-      }
-
+      // Streams the body and stops at the cap, even without a truthful Content-Length.
+      const yamlContent = await readTextWithLimit(response, MAX_POLICY_YAML_CHARS);
       loadYaml(yamlContent);
     } catch (error) {
+      if (timedOut) {
+        dispatch({ type: 'SET_ERROR', payload: `Fetching the policy timed out after ${FETCH_TIMEOUT_MS / 1000} s.` });
+        return;
+      }
       if (controller.signal.aborted) return;
+      if (error instanceof TypeError) {
+        dispatch({
+          type: 'SET_ERROR',
+          payload: `Could not fetch the policy from ${url.host}. The host may be unreachable or may not allow cross-origin requests (CORS).`,
+        });
+        return;
+      }
       const message = error instanceof Error ? error.message : 'Failed to load policy from URL.';
       dispatch({ type: 'SET_ERROR', payload: message });
     } finally {
@@ -150,31 +186,26 @@ export default function AppLayout() {
 
   const loadFromLocation = useCallback(() => {
     const { url, policy } = getPolicyParams();
-    if (!url && !policy) {
+
+    if (url) {
+      // A link must not make the browser fetch an arbitrary host on open:
+      // show the URL and let the user confirm the fetch.
+      setUrlModal({ initialUrl: url, fromDeepLink: true });
       return;
     }
 
-    const load = async () => {
-      if (url) {
-        await fetchAndLoadUrl(url);
+    if (policy) {
+      const result = decodePolicyParam(policy);
+      if (result.error) {
+        dispatch({ type: 'SET_ERROR', payload: result.error });
         return;
       }
 
-      if (policy) {
-        const result = decodePolicyParam(policy);
-        if (result.error) {
-          dispatch({ type: 'SET_ERROR', payload: result.error });
-          return;
-        }
-
-        if (result.yaml) {
-          loadYaml(result.yaml);
-        }
+      if (result.yaml) {
+        loadYaml(result.yaml);
       }
-    };
-
-    void load();
-  }, [dispatch, fetchAndLoadUrl, loadYaml]);
+    }
+  }, [dispatch, loadYaml]);
 
   useEffect(() => {
     loadFromLocation();
@@ -194,9 +225,10 @@ export default function AppLayout() {
   }, [loadFromLocation]);
 
   // Auto-load default deny-all policy on first mount if editor is empty.
+  // A `url` link only opens the confirmation dialog, so the default still loads behind it.
   useEffect(() => {
-    const { url, policy } = getPolicyParams();
-    if (!state.yamlContent && !url && !policy) {
+    const { policy } = getPolicyParams();
+    if (!state.yamlContent && !policy) {
       const defaultDeny = SAMPLE_POLICIES.find(p => p.id === 'default-deny-all');
       if (defaultDeny) {
         loadYaml(defaultDeny.yaml);
@@ -216,12 +248,24 @@ export default function AppLayout() {
     setExamplesOpen(false);
   }, [loadYaml]);
 
+  const handleExamplesClose = useCallback(() => {
+    setExamplesOpen(false);
+  }, []);
+
+  const handleUrlModalClose = useCallback(() => {
+    setUrlModal(null);
+  }, []);
+
+  const handleTesterClose = useCallback(() => {
+    setTesterOpen(false);
+  }, []);
+
   const handleFileImport = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
 
   const handleUrlLoad = useCallback((url: string) => {
-    setUrlModalOpen(false);
+    setUrlModal(null);
     void fetchAndLoadUrl(url);
   }, [fetchAndLoadUrl]);
 
@@ -248,13 +292,19 @@ export default function AppLayout() {
     e.target.value = '';
   }, [dispatch, loadYaml]);
 
+  const separatorClass = (axis: 'x' | 'y', active: boolean) => `${
+    axis === 'x' ? 'hidden md:block w-1 cursor-col-resize' : 'h-1 cursor-row-resize'
+  } shrink-0 touch-none transition-colors hover:bg-indigo-500/50 focus-visible:outline-none focus-visible:bg-indigo-400 ${
+    active ? 'bg-indigo-500/50' : 'bg-transparent'
+  }`;
+
   return (
-    <div className="h-screen flex flex-col bg-slate-900">
+    <div className="h-dvh flex flex-col bg-slate-900">
       {/* Header */}
-      <header className="flex items-center justify-between px-4 py-2 border-b border-slate-700 bg-slate-800/80 backdrop-blur-sm shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <svg className="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-700 bg-slate-800/80 backdrop-blur-sm shrink-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 mr-1">
+            <svg className="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
             </svg>
             <h1 className="text-sm font-bold text-slate-100">Calico Network Policy Visualiser <span className="text-xs font-normal text-slate-300">v{__APP_VERSION__}</span></h1>
@@ -262,10 +312,12 @@ export default function AppLayout() {
 
           {/* Examples button */}
           <button
+            type="button"
             onClick={() => setExamplesOpen(true)}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer ml-4"
+            aria-haspopup="dialog"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
             Examples
@@ -273,42 +325,50 @@ export default function AppLayout() {
 
           {/* Test Access button */}
           <button
+            type="button"
             onClick={() => setTesterOpen(!testerOpen)}
+            aria-expanded={testerOpen}
+            aria-controls="access-tester-panel"
             className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
               testerOpen
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                 : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/30'
             }`}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
             Test Access
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"
             accept=".yaml,.yml"
             onChange={handleFileChange}
             className="hidden"
+            tabIndex={-1}
+            aria-hidden="true"
           />
           <button
-            onClick={() => setUrlModalOpen(true)}
+            type="button"
+            onClick={() => setUrlModal({ initialUrl: '', fromDeepLink: false })}
+            aria-haspopup="dialog"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 010 5.656m-1.414-1.414a2 2 0 010-2.828m3.536-3.536a6 6 0 010 8.485m-7.071-7.071a6 6 0 000 8.485M10.172 13.828a4 4 0 010-5.656" />
             </svg>
             URL / Share
           </button>
           <button
+            type="button"
             onClick={handleFileImport}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
             Import YAML
@@ -316,26 +376,32 @@ export default function AppLayout() {
         </div>
       </header>
 
-      {/* Main content */}
-      <div className="flex-1 flex min-h-0">
+      {/* Main content: stacked on narrow screens, side by side from md up */}
+      <main
+        className="flex-1 flex flex-col md:flex-row min-h-0"
+        style={{
+          '--left-panel-width': `${leftPanelWidth}px`,
+          '--right-panel-width': `${rightPanelWidth}px`,
+        } as React.CSSProperties}
+      >
         {/* Left panel - YAML Viewer */}
         <div
-          className="border-r border-slate-700 shrink-0 overflow-hidden"
-          style={{ width: leftPanelWidth }}
+          id="yaml-editor-panel"
+          className="h-[35%] md:h-auto md:w-(--left-panel-width) border-b md:border-b-0 md:border-r border-slate-700 shrink-0 overflow-hidden"
         >
           <YamlViewer onYamlChange={handleYamlChange} />
         </div>
 
         {/* Resize handle */}
         <div
-          className={`w-1 cursor-col-resize hover:bg-indigo-500/50 transition-colors shrink-0 ${
-            isResizing ? 'bg-indigo-500/50' : 'bg-transparent'
-          }`}
-          onMouseDown={handleResizeStart}
+          {...leftSeparatorProps}
+          aria-label="Resize editor panel"
+          aria-controls="yaml-editor-panel"
+          className={separatorClass('x', isResizing)}
         />
 
         {/* Center panel - Visualization */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 min-h-0">
           <ReactFlowProvider>
             <PolicyFlow />
           </ReactFlowProvider>
@@ -346,72 +412,87 @@ export default function AppLayout() {
           <>
             {/* Resize handle */}
             <div
-              className={`w-1 cursor-col-resize hover:bg-indigo-500/50 transition-colors shrink-0 ${
-                isResizingRight ? 'bg-indigo-500/50' : 'bg-transparent'
-              }`}
-              onMouseDown={handleRightResizeStart}
+              {...rightSeparatorProps}
+              aria-label="Resize access tester panel"
+              aria-controls="access-tester-panel"
+              className={separatorClass('x', isResizingRight)}
             />
             <div
-              className="border-l border-slate-700 shrink-0 overflow-hidden"
-              style={{ width: rightPanelWidth }}
+              id="access-tester-panel"
+              className="h-[45%] md:h-auto md:w-(--right-panel-width) border-t md:border-t-0 md:border-l border-slate-700 shrink-0 overflow-hidden"
             >
-              <AccessTesterPanel onClose={() => setTesterOpen(false)} />
+              <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading access tester…</div>}>
+                <AccessTesterPanel onClose={handleTesterClose} />
+              </Suspense>
             </div>
           </>
         )}
-      </div>
+      </main>
 
       {/* Bottom panel - Explanation */}
       {state.policy && (
-        <div
+        <section
+          aria-labelledby="explanation-heading"
           className="border-t border-slate-700 shrink-0"
           style={{ height: explanationCollapsed ? 32 : explanationHeight }}
         >
           {/* Resize handle */}
           {!explanationCollapsed && (
             <div
-              className={`h-1 cursor-row-resize hover:bg-indigo-500/50 transition-colors ${
-                isResizingExplanation ? 'bg-indigo-500/50' : 'bg-transparent'
-              }`}
-              onMouseDown={handleExplanationResizeStart}
+              {...explanationSeparatorProps}
+              aria-label="Resize explanation panel"
+              aria-controls="explanation-body"
+              className={separatorClass('y', isResizingExplanation)}
             />
           )}
           <div className="flex items-center justify-between px-3 h-8 border-b border-slate-700/50 bg-slate-800/50">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Explanation</span>
+            <h2 id="explanation-heading" className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Explanation</h2>
             <button
+              type="button"
               onClick={() => setExplanationCollapsed(!explanationCollapsed)}
-              className="text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
+              aria-expanded={!explanationCollapsed}
+              aria-controls="explanation-body"
+              aria-label={explanationCollapsed ? 'Expand explanation' : 'Collapse explanation'}
+              className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-indigo-400"
             >
               <svg
                 className={`w-4 h-4 transition-transform ${explanationCollapsed ? 'rotate-180' : ''}`}
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
+                aria-hidden="true"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
           </div>
           {!explanationCollapsed && (
-            <div style={{ height: 'calc(100% - 2rem - 4px)' }} className="overflow-hidden">
+            <div id="explanation-body" style={{ height: 'calc(100% - 2rem - 4px)' }} className="overflow-hidden">
               <PolicyExplanation />
             </div>
           )}
-        </div>
+        </section>
       )}
 
-      {/* Examples modal */}
-      <ExamplesModal
-        open={examplesOpen}
-        onClose={() => setExamplesOpen(false)}
-        onSelect={handleExampleSelect}
-      />
-      <UrlPolicyModal
-        open={urlModalOpen}
-        onClose={() => setUrlModalOpen(false)}
-        yamlContent={state.yamlContent}
-        onLoadUrl={handleUrlLoad}
-      />
+      {/* Modals mount only while open, so closing them restores focus. */}
+      <Suspense fallback={null}>
+        {examplesOpen && (
+          <ExamplesModal
+            onClose={handleExamplesClose}
+            onSelect={handleExampleSelect}
+          />
+        )}
+        {urlModal && (
+          <UrlPolicyModal
+            key={`${urlModal.fromDeepLink}:${urlModal.initialUrl}`}
+            onClose={handleUrlModalClose}
+            yamlContent={state.yamlContent}
+            onLoadUrl={handleUrlLoad}
+            initialUrl={urlModal.initialUrl}
+            fromDeepLink={urlModal.fromDeepLink}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

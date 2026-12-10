@@ -158,7 +158,8 @@ No path aliases — use relative paths only.
 
 - **NetworkPolicy**: namespace-scoped Calico policy (`projectcalico.org/v3`)
 - **GlobalNetworkPolicy**: cluster-scoped Calico policy
-- **ClusterNetworkPolicy**: cluster-scoped Kubernetes policy (`policy.networking.k8s.io/v1alpha2`)
+- **ClusterNetworkPolicy**: cluster-scoped Kubernetes policy (`policy.networking.k8s.io/v1beta1`; `v1alpha2`
+  is still accepted, the schemas are identical)
   with a `tier` (`Admin` before NetworkPolicy, `Baseline` after) and a `priority`. It has no
   implicit deny: unmatched traffic passes to later policies and tiers (`'pass'` default)
 - **Rule categories**: rules are classified as `outsideCluster`, `inNamespace`, or `inCluster`

@@ -3,10 +3,10 @@ import { inferClusterStatuses, inferNamespaceStatuses, computeEffectiveDefault, 
 import { getRuleEntities, summarizeNets, formatPortWithWellKnown, type RuleDirection } from '../ruleDescription';
 import { formatPort } from '../formatPort';
 
-const SOURCE_LABELS: Record<PolicySource, string> = {
-  calico: 'Calico projectcalico.org/v3',
-  kubernetes: 'Kubernetes networking.k8s.io/v1',
-  clusterNetworkPolicy: 'Kubernetes policy.networking.k8s.io/v1alpha2',
+const SOURCE_VENDORS: Record<PolicySource, string> = {
+  calico: 'Calico',
+  kubernetes: 'Kubernetes',
+  clusterNetworkPolicy: 'Kubernetes',
 };
 
 // Where each ClusterNetworkPolicy tier sits relative to NetworkPolicy, and the
@@ -205,7 +205,7 @@ export function explainPolicy(policy: ResolvedPolicy): ExplanationSection[] {
   if (policy.namespace) {
     overviewItems.push(`Namespace: ${policy.namespace}`);
   }
-  overviewItems.push(`Source: ${SOURCE_LABELS[policy.policySource]}`);
+  overviewItems.push(`Source: ${SOURCE_VENDORS[policy.policySource]} ${policy.apiVersion}`);
   if (policy.policySource === 'calico') {
     overviewItems.push(`Tier: ${policy.tier}`);
   }

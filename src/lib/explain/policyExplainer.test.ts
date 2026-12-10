@@ -679,7 +679,7 @@ function makeClusterNetworkPolicy(
     name: 'cluster-policy',
     kind: 'ClusterNetworkPolicy',
     policySource: 'clusterNetworkPolicy',
-    apiVersion: 'policy.networking.k8s.io/v1alpha2',
+    apiVersion: 'policy.networking.k8s.io/v1beta1',
     tier: 'Admin',
     order: 10,
     types: ['Ingress'],
@@ -695,9 +695,15 @@ describe('explainPolicy — ClusterNetworkPolicy', () => {
     const overview = sections[0].items;
 
     expect(overview).toContain('Kind: ClusterNetworkPolicy');
-    expect(overview).toContain('Source: Kubernetes policy.networking.k8s.io/v1alpha2');
+    expect(overview).toContain('Source: Kubernetes policy.networking.k8s.io/v1beta1');
     expect(overview).toContain('Tier: Baseline (evaluated after NetworkPolicy; Calico tier kube-baseline)');
     expect(overview).toContain('Priority: 250 (lower values are evaluated first within the tier)');
+  });
+
+  it('names the apiVersion the policy was written with', () => {
+    const sections = explainPolicy(makeClusterNetworkPolicy({ apiVersion: 'policy.networking.k8s.io/v1alpha2' }));
+
+    expect(sections[0].items).toContain('Source: Kubernetes policy.networking.k8s.io/v1alpha2');
   });
 
   it('reports unmatched traffic as passed on rather than denied', () => {

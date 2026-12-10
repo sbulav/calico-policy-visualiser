@@ -790,7 +790,7 @@ spec:
     name: 'cnp-admin-cluster-guardrails',
     description: 'Admin-tier guardrails: always allow DNS and monitoring, block cloud metadata, and pass other ingress from pods on to NetworkPolicies.',
     category: 'Kubernetes ClusterNetworkPolicy',
-    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+    yaml: `apiVersion: policy.networking.k8s.io/v1beta1
 kind: ClusterNetworkPolicy
 metadata:
   name: cluster-guardrails
@@ -849,7 +849,7 @@ spec:
     name: 'cnp-admin-restrict-tenant-egress',
     description: 'Admin-tier egress lockdown for tenant pods: approved domains and the API server only; all other IPv4 egress, in-cluster included, is denied. Uses the experimental domainNames and nodes peers.',
     category: 'Kubernetes ClusterNetworkPolicy',
-    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+    yaml: `apiVersion: policy.networking.k8s.io/v1beta1
 kind: ClusterNetworkPolicy
 metadata:
   name: restrict-tenant-egress
@@ -900,7 +900,7 @@ spec:
     name: 'cnp-baseline-default-deny',
     description: 'Baseline-tier default: deny ingress from pods in any namespace, including the same one, unless a NetworkPolicy allows it.',
     category: 'Kubernetes ClusterNetworkPolicy',
-    yaml: `apiVersion: policy.networking.k8s.io/v1alpha2
+    yaml: `apiVersion: policy.networking.k8s.io/v1beta1
 kind: ClusterNetworkPolicy
 metadata:
   name: baseline-default-deny

@@ -23,7 +23,7 @@ This project is a free alternative. Load your Calico or Kubernetes NetworkPolicy
 - **Supported resources**:
   - **Calico** `projectcalico.org/v3`: `NetworkPolicy`, `GlobalNetworkPolicy` (full existing support)
   - **Kubernetes** `networking.k8s.io/v1`: `NetworkPolicy` (pod/namespace selectors, `ipBlock` with `except`, named ports, `endPort`, policyTypes defaults)
-  - **Kubernetes** `policy.networking.k8s.io/v1alpha2`: `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers; node and domain-name peers are experimental upstream, not converted by Calico 3.32, and not evaluated by the access tester)
+  - **Kubernetes** `policy.networking.k8s.io/v1beta1` and `v1alpha2` (same schema): `ClusterNetworkPolicy` (`Admin` and `Baseline` tiers, priority, namespace and pod subjects, `Accept` / `Deny` / `Pass` actions, namespace, pod, node, network and domain-name peers; node and domain-name peers are experimental upstream, not converted by Calico 3.32, and not evaluated by the access tester)
 - **Samples**: Built-in examples for Calico policies, Kubernetes NetworkPolicy and ClusterNetworkPolicy.
 - **Privacy**: No backend. Policies stay in the browser, with two exceptions: `?url=` fetches the URL you confirm, and a `?policy=` query link sends the policy to the hosting server as part of the request (and possibly its logs). Share links use `#policy=`, which stays in the browser.
 
@@ -85,7 +85,7 @@ Click **Import YAML** in the toolbar and pick a `.yaml` or `.yml` file with:
 
 - Calico `NetworkPolicy` / `GlobalNetworkPolicy` (`projectcalico.org/v3`),
 - Kubernetes `NetworkPolicy` (`networking.k8s.io/v1`), or
-- Kubernetes `ClusterNetworkPolicy` (`policy.networking.k8s.io/v1alpha2`)
+- Kubernetes `ClusterNetworkPolicy` (`policy.networking.k8s.io/v1beta1` or `v1alpha2`)
 
 Or use one of the sample buttons to load a built-in example. You can also type or paste YAML directly into the editor — the visualization updates as you type.
 

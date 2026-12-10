@@ -1449,6 +1449,50 @@ spec:
     expect(result.policy!.order).toBe(10);
   });
 
+  it('parses both the v1beta1 and v1alpha2 apiVersions and keeps the one given', () => {
+    for (const apiVersion of ['policy.networking.k8s.io/v1beta1', 'policy.networking.k8s.io/v1alpha2']) {
+      const yaml = `apiVersion: ${apiVersion}
+kind: ClusterNetworkPolicy
+metadata:
+  name: baseline
+spec:
+  tier: Baseline
+  priority: 5
+  subject:
+    namespaces: {}
+  ingress:
+  - name: deny-all
+    action: Deny
+    from:
+    - namespaces: {}`;
+
+      const result = parseYaml(yaml);
+      expect(result.error).toBeNull();
+      expect(result.policy!.policySource).toBe('clusterNetworkPolicy');
+      expect(result.policy!.apiVersion).toBe(apiVersion);
+      expect(result.policy!.tier).toBe('Baseline');
+      expect(result.policy!.ingressRules).toHaveLength(1);
+    }
+  });
+
+  it('rejects an unknown ClusterNetworkPolicy apiVersion and lists the supported ones', () => {
+    const yaml = `apiVersion: policy.networking.k8s.io/v1
+kind: ClusterNetworkPolicy
+metadata:
+  name: future
+spec:
+  tier: Admin
+  priority: 1
+  subject:
+    namespaces: {}`;
+
+    const result = parseYaml(yaml);
+    expect(result.policy).toBeNull();
+    expect(result.error).toContain('Unsupported apiVersion: "policy.networking.k8s.io/v1"');
+    expect(result.error).toContain('"policy.networking.k8s.io/v1beta1"');
+    expect(result.error).toContain('"policy.networking.k8s.io/v1alpha2"');
+  });
+
   it('maps a namespaces subject to all pods in the selected namespaces', () => {
     const yaml = `apiVersion: policy.networking.k8s.io/v1alpha2
 kind: ClusterNetworkPolicy

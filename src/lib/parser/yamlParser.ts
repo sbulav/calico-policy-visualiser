@@ -37,7 +37,9 @@ interface ParseResult {
 
 const CALICO_API_VERSION = 'projectcalico.org/v3';
 const K8S_API_VERSION = 'networking.k8s.io/v1';
-const CNP_API_VERSION = 'policy.networking.k8s.io/v1alpha2';
+// network-policy-api v0.3.0 graduated ClusterNetworkPolicy to v1beta1 (the storage
+// version) and still serves v1alpha2; the two schemas are identical.
+const CNP_API_VERSIONS = ['policy.networking.k8s.io/v1beta1', 'policy.networking.k8s.io/v1alpha2'];
 const CALICO_KINDS: PolicyKind[] = ['NetworkPolicy', 'GlobalNetworkPolicy'];
 const CNP_TIERS: ClusterNetworkPolicyTier[] = ['Admin', 'Baseline'];
 export const K8S_TIER_SENTINEL = 'kubernetes';
@@ -215,12 +217,12 @@ export function parseYaml(yamlStr: string): ParseResult {
       parsedResult = parseCalicoPolicy(doc);
     } else if (doc.apiVersion === K8S_API_VERSION) {
       parsedResult = parseKubernetesPolicy(doc);
-    } else if (doc.apiVersion === CNP_API_VERSION) {
-      parsedResult = parseClusterNetworkPolicy(doc);
+    } else if (typeof doc.apiVersion === 'string' && CNP_API_VERSIONS.includes(doc.apiVersion)) {
+      parsedResult = parseClusterNetworkPolicy(doc, doc.apiVersion);
     } else {
       return {
         policy: null,
-        error: `Unsupported apiVersion: "${doc.apiVersion}". Expected "${CALICO_API_VERSION}", "${K8S_API_VERSION}" or "${CNP_API_VERSION}"`,
+        error: `Unsupported apiVersion: "${doc.apiVersion}". Expected "${CALICO_API_VERSION}", "${K8S_API_VERSION}", ${CNP_API_VERSIONS.map((v) => `"${v}"`).join(' or ')}`,
         warnings: [],
         ruleLineRanges: null,
       };
@@ -381,9 +383,9 @@ function parseKubernetesPolicy(doc: Record<string, unknown>): { policy: Resolved
   return { policy: resolved, warnings };
 }
 
-function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
+function parseClusterNetworkPolicy(doc: Record<string, unknown>, apiVersion: string): PolicyParse {
   if (doc.kind !== 'ClusterNetworkPolicy') {
-    throw new Error(`Unsupported kind: "${doc.kind}". ${CNP_API_VERSION} supports "ClusterNetworkPolicy" only`);
+    throw new Error(`Unsupported kind: "${doc.kind}". ${apiVersion} supports "ClusterNetworkPolicy" only`);
   }
 
   const rawDoc = doc as unknown as ClusterNetworkPolicy;
@@ -446,7 +448,7 @@ function parseClusterNetworkPolicy(doc: Record<string, unknown>): PolicyParse {
   const resolved: ResolvedPolicy = {
     raw: rawDoc,
     policySource: 'clusterNetworkPolicy',
-    apiVersion: CNP_API_VERSION,
+    apiVersion,
     name: rawDoc.metadata.name,
     namespace: undefined,
     kind: 'ClusterNetworkPolicy',

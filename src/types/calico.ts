@@ -137,7 +137,7 @@ export interface KubernetesNetworkPolicy {
   spec: KubernetesNetworkPolicySpec;
 }
 
-// ClusterNetworkPolicy (policy.networking.k8s.io/v1alpha2) — the Kubernetes
+// ClusterNetworkPolicy (policy.networking.k8s.io/v1beta1, also v1alpha2) — the Kubernetes
 // Network Policy API's cluster-scoped, tiered policy.
 export type ClusterNetworkPolicyTier = 'Admin' | 'Baseline';
 

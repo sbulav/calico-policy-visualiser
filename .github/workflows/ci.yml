@@ -7,7 +7,8 @@ on:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 (pinned to nixpkgs) cannot install Chromium on Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 

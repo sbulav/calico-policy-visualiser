@@ -679,7 +679,16 @@ function groupRulesByCategory(
   return groups;
 }
 
-export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineRanges | null): { nodes: Node[]; edges: Edge[] } {
+export interface GraphOptions {
+  /** The user prefers reduced motion (`prefers-reduced-motion: reduce`): no edge dash animation. */
+  reducedMotion?: boolean;
+}
+
+export function policyToGraph(
+  policy: ResolvedPolicy,
+  ruleLineRanges?: RuleLineRanges | null,
+  { reducedMotion = false }: GraphOptions = {},
+): { nodes: Node[]; edges: Edge[] } {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
 
@@ -831,7 +840,7 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
         type: 'policyEdge',
         data: edgeData,
         style: edgeStyle,
-        animated: edgeAnimated,
+        animated: edgeAnimated && !reducedMotion,
         markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor, width: 16, height: 16 },
       };
 

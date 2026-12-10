@@ -153,15 +153,18 @@ Set repository variables `NODE_IMAGE` and `NGINX_IMAGE` if CI should build from 
 | `npm run build` | Type-check and production build to `dist/` |
 | `npm run test` | Run Vitest tests |
 | `npm run test:watch` | Tests in watch mode |
+| `npm run test:e2e` | Browser tests (Playwright) against the production build; run `npm run build` first |
 | `npm run lint` | ESLint check |
 | `npm run preview` | Serve built app locally |
 | `npx tsc --noEmit` | Type-check only |
 
-`make` targets mirror these (e.g., `make test`, `make build`, `make lint`). Run `make help` for the full list.
+`make` targets mirror these (e.g., `make test`, `make build`, `make lint`, and `make e2e`, which builds first). Run `make help` for the full list.
 
 ### Project structure
 
 ```
+e2e/              Playwright browser tests
+vite-plugins/     Build-time Vite plugins (the Content-Security-Policy meta tag)
 src/
   main.tsx        Entry point
   App.tsx         Root (PolicyProvider + layout)
@@ -199,14 +202,16 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 
 ## Testing
 
-450 tests across 14 files.
+### Unit tests
+
+470 tests across 18 files (Vitest).
 
 | File | Tests | Covers |
 |------|-------|--------|
-| `yamlParser.test.ts` | 97 | Parsing, validation, Calico + Kubernetes + ClusterNetworkPolicy fields |
+| `yamlParser.test.ts` | 99 | Parsing, validation, Calico + Kubernetes + ClusterNetworkPolicy fields |
 | `yamlLineMapper.test.ts` | 10 | Line ranges for editor highlighting |
-| `policyToGraph.test.ts` | 98 | Rule groups, edges, inferred statuses, defaults |
-| `policyExplainer.test.ts` | 55 | Text sections, port names, rule descriptions |
+| `policyToGraph.test.ts` | 100 | Rule groups, edges, inferred statuses, defaults, reduced motion |
+| `policyExplainer.test.ts` | 56 | Text sections, port names, rule descriptions |
 | `selectorParser.test.ts` | 37 | Calico selector expression parsing and evaluation |
 | `ruleMatcher.test.ts` | 37 | Rule matching against traffic specifications |
 | `accessTester.test.ts` | 25 | End-to-end access verdict evaluation |
@@ -216,12 +221,33 @@ Strict TypeScript with `verbatimModuleSyntax`, `noUnusedLocals`, `noUnusedParame
 | `urlPolicy.test.ts` | 8 | Deep-link encoding, fetch URL validation, size-limited reads |
 | `portInput.test.ts` | 4 | Access tester port validation |
 | `useResizeHandle.test.ts` | 7 | Panel resize keyboard handling and clamping |
+| `usePrefersReducedMotion.test.ts` | 2 | Instant transitions under reduced motion |
 | `policyContextDef.test.ts` | 1 | Reducer: highlights and errors on policy changes |
+| `theme.test.ts` | 7 | Theme names, stored choice, OS preference fallback |
+| `themeTokens.test.ts` | 3 | Components use semantic colour tokens only |
+| `csp.test.ts` | 3 | The Content-Security-Policy meta tag in the build |
 
 ```sh
 npm run test                                          # all tests
 npx vitest run src/lib/parser/yamlParser.test.ts      # single file
 ```
+
+### Browser tests
+
+29 Playwright tests across 8 files in `e2e/`, in Chromium only. They run against `vite preview`,
+so they test the production bundle and its enforced Content-Security-Policy: any CSP violation
+fails the test. They cover the CSP and Trusted Types, axe accessibility scans in the dark and
+light themes, dialog focus, keyboard panel resizing, the access tester, the lean first load,
+reduced motion and drag-and-drop import.
+
+```sh
+make e2e                                    # build, then all browser tests
+npm run build && npm run test:e2e           # the same without make
+npx playwright test e2e/csp.spec.ts         # single file (after a build)
+```
+
+Install Chromium once with `npx playwright install chromium`. On NixOS use the flake's dev
+shell (`nix develop`) instead: it points Playwright at the browsers from nixpkgs.
 
 ## License
 

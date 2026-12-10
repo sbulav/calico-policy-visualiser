@@ -1234,3 +1234,28 @@ describe('inferClusterStatuses — DNS port matching', () => {
     expect(dns).toEqual({ label: 'Kubernetes DNS', state: 'allowed', reason: 'Explicit allow rule matches DNS' });
   });
 });
+
+// ---------------------------------------------------------------------------
+// policyToGraph — reduced motion
+// ---------------------------------------------------------------------------
+
+describe('policyToGraph — reduced motion', () => {
+  // Ingress only: one unmanaged direction, active rules, and empty categories.
+  const policy = makePolicy({
+    name: 'motion',
+    namespace: 'default',
+    types: ['Ingress'],
+    ingressRules: [{ action: 'Allow', source: { selector: 'app == "web"' } } as Rule],
+  });
+
+  it('animates traffic edges by default', () => {
+    const { edges } = policyToGraph(policy);
+    expect(edges.some((e) => e.animated)).toBe(true);
+  });
+
+  it('animates no edge when the user prefers reduced motion', () => {
+    const { edges } = policyToGraph(policy, null, { reducedMotion: true });
+    expect(edges).toHaveLength(6);
+    expect(edges.filter((e) => e.animated)).toEqual([]);
+  });
+});

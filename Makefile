@@ -4,7 +4,7 @@
 
 NPM ?= npm
 
-.PHONY: help init dev test test-watch build lint preview clean print-config
+.PHONY: help init dev test test-watch e2e build lint preview clean print-config
 
 help:
 	@echo "Calico Network Policy Visualizer"
@@ -15,6 +15,7 @@ help:
 	@echo "  dev             - Start Vite dev server"
 	@echo "  test            - Run tests (single run)"
 	@echo "  test-watch      - Run tests in watch mode"
+	@echo "  e2e             - Build, then run browser tests (Playwright)"
 	@echo "  build           - Build production SPA into ./dist"
 	@echo "  lint            - Run ESLint"
 	@echo "  preview         - Preview the built SPA (vite preview)"
@@ -36,6 +37,10 @@ test:
 ## Run tests in watch mode
 test-watch:
 	$(NPM) run test:watch
+
+## Build, then run browser tests against the production build
+e2e: build
+	$(NPM) run test:e2e
 
 ## Build production SPA into ./dist
 build:

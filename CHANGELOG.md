@@ -9,10 +9,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `ClusterNetworkPolicy` accepts `policy.networking.k8s.io/v1beta1`, the storage version since network-policy-api v0.3.0. `v1alpha2` still parses (the schemas are identical), and the explanation panel names the apiVersion the policy was written with.
+- Dropping a YAML file on the editor imports it, like the Import button: the same 1 MB cap and error message. Dropping text into the editor still inserts it as before.
+- With `prefers-reduced-motion: reduce`, graph edges are not animated and the graph re-fits without animation. Changing the OS setting applies at once.
+- Browser tests (Playwright + axe, Chromium) run in CI against the production build: CSP enforcement, accessibility in the dark and light themes, dialog focus, keyboard panel resizing, the access tester, reduced motion and drag-and-drop. Run them with `make e2e`.
 
 ### Changed
 
 - The built-in ClusterNetworkPolicy examples use `v1beta1`.
+- The Content-Security-Policy is enforced instead of report-only. The production build carries it as a meta tag (so it also applies on static hosts such as GitHub Pages), with Trusted Types; nginx adds only `frame-ancestors`.
+- The first load no longer downloads the example catalog: the startup policy is bundled on its own and the Examples dialog loads on first use.
+
+### Fixed
+
+- Log-action text in rule cards and the access tester had too little contrast in the Light theme.
 
 ## [0.12.0] - 2026-12-10
 

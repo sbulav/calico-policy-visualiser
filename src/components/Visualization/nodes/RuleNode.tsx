@@ -227,7 +227,7 @@ function CidrEntryCard({ cidr, action, protocol, ports, notNets, notPorts, oppos
 
       {/* Opposite-side match criteria (dst: for ingress, src: for egress) */}
       {oppositeLabel && (oppositeNets || oppositeSelector || (oppositePorts && oppositePorts.length > 0)) && (
-        <div className="font-mono text-[0.625rem] text-log-fg/70 pl-3 leading-snug mt-0.5">
+        <div className="font-mono text-[0.625rem] text-log-fg pl-3 leading-snug mt-0.5">
           {oppositeNets && oppositeNets.length > 0 && (
             <div className="truncate">
               {oppositeLabel}: <CidrList cidrs={oppositeNets} max={3} />
@@ -357,7 +357,7 @@ function DefaultRuleCard({ rule, onHover }: { rule: RuleDetail; onHover?: (range
 
       {/* Opposite-side match criteria (dst: for ingress, src: for egress) */}
       {oppositeLabel && (oppositeNets || oppositeSelector || (oppositePorts && oppositePorts.length > 0)) && (
-        <div className="font-mono text-[0.625rem] text-log-fg/70 pl-3 leading-snug mt-0.5">
+        <div className="font-mono text-[0.625rem] text-log-fg pl-3 leading-snug mt-0.5">
           {oppositeNets && oppositeNets.length > 0 && (
             <div className="truncate">
               {oppositeLabel}: <CidrList cidrs={oppositeNets} max={3} />

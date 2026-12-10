@@ -17,6 +17,7 @@ import RuleNodeComponent from './nodes/RuleNode';
 import PolicyEdgeComponent from './edges/PolicyEdge';
 import { policyToGraph } from '../../lib/transform/policyToGraph';
 import { usePolicyState, usePolicyDispatch } from '../../context/usePolicyContext';
+import { motionDuration, usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 
 const nodeTypes = {
   policyNode: PolicyNodeComponent,
@@ -33,6 +34,7 @@ export default function PolicyFlow() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const { fitView } = useReactFlow();
+  const reducedMotion = usePrefersReducedMotion();
 
   // Track the previous node count so we only fitView when the graph structure changes
   // (e.g., rules added/removed), not on every re-parse during live editing.
@@ -43,7 +45,7 @@ export default function PolicyFlow() {
 
     if (policy) {
       try {
-        const graph = policyToGraph(policy, ruleLineRanges);
+        const graph = policyToGraph(policy, ruleLineRanges, { reducedMotion });
         setNodes(graph.nodes);
         setEdges(graph.edges);
 
@@ -51,7 +53,7 @@ export default function PolicyFlow() {
         // jarring re-centering on every keystroke during live editing.
         if (graph.nodes.length !== prevNodeCountRef.current) {
           prevNodeCountRef.current = graph.nodes.length;
-          fitViewTimeout = window.setTimeout(() => fitView({ padding: 0.3, duration: 300 }), 50);
+          fitViewTimeout = window.setTimeout(() => fitView({ padding: 0.3, duration: motionDuration(300, reducedMotion) }), 50);
         }
       } catch (err) {
         console.error('policyToGraph failed:', err);
@@ -66,7 +68,7 @@ export default function PolicyFlow() {
     return () => {
       window.clearTimeout(fitViewTimeout);
     };
-  }, [policy, ruleLineRanges, setNodes, setEdges, fitView, dispatch]);
+  }, [policy, ruleLineRanges, reducedMotion, setNodes, setEdges, fitView, dispatch]);
 
   const onNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
     dispatch({ type: 'SELECT_NODE', payload: node.id });
@@ -78,8 +80,8 @@ export default function PolicyFlow() {
 
   const defaultEdgeOptions = useMemo(() => ({
     type: 'policyEdge',
-    animated: true,
-  }), []);
+    animated: !reducedMotion,
+  }), [reducedMotion]);
 
   if (!policy) {
     return (

@@ -42,3 +42,7 @@ result
 
 # Generated files (never commit — may contain private data)
 src/generated/
+
+# Playwright
+playwright-report/
+test-results/

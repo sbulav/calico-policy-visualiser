@@ -17,8 +17,7 @@ import {
 } from '../../lib/urlPolicy';
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback';
 import { useResizeHandle } from '../../hooks/useResizeHandle';
-import type { SamplePolicy } from '../../samples';
-import { SAMPLE_POLICIES } from '../../samples';
+import { DEFAULT_SAMPLE_POLICY, type SamplePolicy } from '../../samples/defaultPolicy';
 
 // Panels and dialogs that are not visible on first paint load on demand.
 const AccessTesterPanel = lazy(() => import('../AccessTester/AccessTesterPanel'));
@@ -242,10 +241,7 @@ export default function AppLayout() {
   useEffect(() => {
     const { policy } = getPolicyParams();
     if (!state.yamlContent && !policy) {
-      const defaultDeny = SAMPLE_POLICIES.find(p => p.id === 'default-deny-all');
-      if (defaultDeny) {
-        loadYaml(defaultDeny.yaml);
-      }
+      loadYaml(DEFAULT_SAMPLE_POLICY.yaml);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -283,12 +279,10 @@ export default function AppLayout() {
     void fetchAndLoadUrl(url);
   }, [fetchAndLoadUrl]);
 
-  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // The file picker and a file dropped on the editor both import through here.
+  const importPolicyFile = useCallback((file: File) => {
     if (file.size > MAX_POLICY_YAML_CHARS) {
       dispatch({ type: 'SET_ERROR', payload: 'Imported file is too large.' });
-      e.target.value = '';
       return;
     }
     const reader = new FileReader();
@@ -302,9 +296,31 @@ export default function AppLayout() {
       dispatch({ type: 'SET_ERROR', payload: 'Failed to read the imported file.' });
     };
     reader.readAsText(file);
+  }, [dispatch, loadYaml]);
+
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    importPolicyFile(file);
     // Reset input so same file can be loaded again
     e.target.value = '';
-  }, [dispatch, loadYaml]);
+  }, [importPolicyFile]);
+
+  // Files are caught in the capture phase, before CodeMirror would insert their
+  // text at the drop point. Dropped text still goes to the editor as before.
+  const handleEditorDragOver = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const handleEditorDrop = useCallback((e: React.DragEvent) => {
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    e.preventDefault();
+    e.stopPropagation();
+    importPolicyFile(file);
+  }, [importPolicyFile]);
 
   const separatorClass = (axis: 'x' | 'y', active: boolean) => `${
     axis === 'x' ? 'hidden md:block w-1 cursor-col-resize' : 'h-1 cursor-row-resize'
@@ -402,6 +418,8 @@ export default function AppLayout() {
         {/* Left panel - YAML Viewer */}
         <div
           id="yaml-editor-panel"
+          onDragOverCapture={handleEditorDragOver}
+          onDropCapture={handleEditorDrop}
           className="h-[35%] md:h-auto md:w-(--left-panel-width) md:min-w-[250px] border-b md:border-b-0 md:border-r border-line shrink-0 md:shrink overflow-hidden"
         >
           <YamlViewer onYamlChange={handleYamlChange} />

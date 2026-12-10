@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-10
+
 ### Added
 
 - `ClusterNetworkPolicy` accepts `policy.networking.k8s.io/v1beta1`, the storage version since network-policy-api v0.3.0. `v1alpha2` still parses (the schemas are identical), and the explanation panel names the apiVersion the policy was written with.

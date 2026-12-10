@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 
 import { usePolicyState } from '../../context/usePolicyContext';
 import { explainPolicy, type ExplanationSection } from '../../lib/explain/policyExplainer';
@@ -43,6 +43,7 @@ function getSectionBorder(type: ExplanationSection['type']): string {
 
 export default function PolicyExplanation() {
   const { policy } = usePolicyState();
+  const headingId = useId();
 
   // Memoized so unrelated state changes (hover highlights, keystrokes)
   // don't re-run the explanation walk.
@@ -75,12 +76,18 @@ export default function PolicyExplanation() {
   const sections: ExplanationSection[] = result.sections;
 
   return (
-    <div className="h-full overflow-y-auto p-4 bg-canvas/50">
+    // Focusable so keyboard users can scroll the explanation when it overflows.
+    <div
+      tabIndex={0}
+      role="region"
+      aria-labelledby={headingId}
+      className="h-full overflow-y-auto p-4 bg-canvas/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-fg"
+    >
       <div className="flex items-center gap-2 mb-3">
         <svg className="w-5 h-5 text-accent-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <h3 className="text-sm font-semibold text-fg">Policy Explanation</h3>
+        <h3 id={headingId} className="text-sm font-semibold text-fg">Policy Explanation</h3>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">

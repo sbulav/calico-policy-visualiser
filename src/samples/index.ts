@@ -1,10 +1,6 @@
-export interface SamplePolicy {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  yaml: string;
-}
+import { DEFAULT_SAMPLE_POLICY, type SamplePolicy } from './defaultPolicy';
+
+export type { SamplePolicy };
 
 export const SAMPLE_CATEGORIES = [
   'Baseline / Zero Trust',
@@ -22,22 +18,7 @@ export const SAMPLE_CATEGORIES = [
 
 export const SAMPLE_POLICIES: SamplePolicy[] = [
   // ── Baseline / Zero Trust ──────────────────────────────────────────
-  {
-    id: 'default-deny-all',
-    name: 'default-deny-all',
-    description: 'Denies all ingress and egress traffic for pods in a namespace (zero-trust baseline).',
-    category: 'Baseline / Zero Trust',
-    yaml: `apiVersion: projectcalico.org/v3
-kind: NetworkPolicy
-metadata:
-  name: default-deny-all
-  namespace: production
-spec:
-  selector: all()
-  types:
-    - Ingress
-    - Egress`,
-  },
+  DEFAULT_SAMPLE_POLICY,
   // ── Pod & Namespace Scoping ────────────────────────────────────────
   {
     id: 'allow-app-to-app-same-namespace',

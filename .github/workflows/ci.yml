@@ -7,7 +7,8 @@ on:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 (pinned to nixpkgs) cannot install Chromium on Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -27,3 +28,17 @@ jobs:
 
       - name: Build (type-check + bundle)
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (Playwright + axe)
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

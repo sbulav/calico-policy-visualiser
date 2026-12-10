@@ -332,7 +332,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {/* Disclaimer */}
-        <div className="text-[0.625rem] text-log-fg/70 bg-log/5 border border-log/20 rounded-lg px-2.5 py-1.5 leading-snug">
+        <div className="text-[0.625rem] text-log-fg bg-log/5 border border-log/20 rounded-lg px-2.5 py-1.5 leading-snug">
           This is a best-effort emulation, not a real Calico policy engine. It evaluates a single
           policy in isolation. Real Calico evaluates all policies across tiers. Do not use for
           production security decisions.

@@ -13,6 +13,8 @@ explanations. No backend, no API calls, no routing — everything runs in the br
 
 ```
 /                           Repo root (configs, Makefile, index.html)
+/vite-plugins/              Build-time Vite plugins (csp.ts: the Content-Security-Policy meta tag)
+/e2e/                       Playwright browser tests (run against the production build)
 /src/
   main.tsx                  Entry point
   App.tsx                   Root component (wraps PolicyProvider)
@@ -31,6 +33,7 @@ explanations. No backend, no API calls, no routing — everything runs in the br
   components/Explanation/   Bottom explanation panel
   components/AccessTester/  Interactive access testing side panel
   samples/                  Embedded sample YAML strings + raw files
+                            (defaultPolicy.ts: the startup policy, kept out of the lazy example catalog)
 ```
 
 ## Build / Lint / Dev Commands
@@ -45,10 +48,22 @@ All commands run from the repo root:
 | `npm run preview` | Serve production build locally                  |
 | `npm run test`    | Run Vitest test suite (single run)              |
 | `npm run test:watch` | Run Vitest in watch mode                     |
+| `npm run test:e2e` | Playwright browser tests (build first)         |
 | `npx tsc --noEmit`| Type-check only (no build output)               |
 
 A `Makefile` is provided for convenience: `make dev`, `make test`, `make build`, etc.
 Run a single test with: `npx vitest run src/path/to/file.test.ts`
+
+**Browser tests** (`e2e/`, Playwright + axe, Chromium only) run against `vite preview`, so they
+see the production bundle and its CSP. Rebuild before running them: `make e2e` does both, or
+`npm run build && npm run test:e2e`. Run one file with `npx playwright test e2e/csp.spec.ts`.
+On NixOS, Playwright's downloaded browsers do not start: use the flake's dev shell, which sets
+`PLAYWRIGHT_BROWSERS_PATH` to nixpkgs' browsers. Keep `@playwright/test` and `playwright-core`
+pinned to `pkgs.playwright-driver.version`. Import `test`/`expect` from `e2e/fixtures.ts`, not
+`@playwright/test`: its auto fixture fails any test whose page reports a CSP violation.
+Emulate media through `test.use({ contextOptions: { reducedMotion, colorScheme } })`: a top-level
+`reducedMotion` option is silently ignored.
+The accessibility spec runs axe in both the dark (Midnight) and light themes.
 
 ## Tech Stack
 
@@ -76,6 +91,29 @@ Run a single test with: `npx vitest run src/path/to/file.test.ts`
 - Props types use intersection: `type FooProps = NodeProps & { data: FooData }`
 - Avoid `any` — use `unknown` and narrow with type guards
 - Non-null assertion (`!`) only when guaranteed (e.g., `Map.get()` after `Map.has()`)
+
+## Browser Support (Baseline)
+
+- Use [Baseline](https://web.dev/baseline) **Widely available** features freely.
+- **Newly available** features only as progressive enhancement, with a working fallback.
+- Respect `prefers-reduced-motion`: `usePrefersReducedMotion()` (`src/hooks/`) turns off edge dash
+  animation (`policyToGraph`'s `reducedMotion` option) and makes structural `fitView` instant
+  (`motionDuration`). New animations follow the same rule.
+
+## Content-Security-Policy
+
+The production build carries an enforced CSP meta tag, written by `vite-plugins/csp.ts`
+(build only: the dev server's React Refresh preamble is an inline script). It includes Trusted Types.
+
+- No inline scripts and no inline event handlers; scripts are same-origin files (see `public/theme-init.js`).
+- No `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `dangerouslySetInnerHTML`; build DOM with React.
+- New external hosts (fetch, images, fonts, scripts) need an edit to the policy in `vite-plugins/csp.ts`
+  and its test. `connect-src` already allows any `https:`/`http:` URL for policy URL loading.
+- nginx (`docker/security-headers.conf`) adds only `frame-ancestors`, which a meta tag cannot carry.
+  Both policies are enforced, so a header can never relax the meta policy.
+- The GitHub Pages copy (`sbulav.github.io`, `copy-calico`) rewrites the meta tag for Google Analytics
+  and drops Trusted Types there, because gtag.js writes to DOM script sinks. This repo itself has no analytics.
+  Keep the meta tag a single `<meta http-equiv="Content-Security-Policy" ...>` line so that rewrite keeps working.
 
 ## Code Style
 
@@ -127,6 +165,9 @@ No path aliases — use relative paths only.
 - Parser returns `{ policy: T | null, error: string | null }` — never throws
 - Context hooks throw if used outside provider (programmer error)
 - Display parse errors in UI (red banner below YAML editor)
+- File import (picker or a file dropped on the editor) goes through one `importPolicyFile` in
+  `AppLayout.tsx`, capped at `MAX_POLICY_YAML_CHARS`. File drops are caught in the capture phase so
+  CodeMirror does not insert the file text; dropped text still goes to the editor
 - No error boundaries currently — add one if implementing async operations
 
 ## Styling

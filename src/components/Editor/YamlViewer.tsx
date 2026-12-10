@@ -137,7 +137,7 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
           </svg>
           <h2 className="text-xs font-semibold text-fg-soft">YAML</h2>
-          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-raised text-fg-muted font-mono">editable</span>
+          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-raised text-fg-soft font-mono">editable</span>
         </div>
       </div>
 

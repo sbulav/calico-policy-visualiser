@@ -1,7 +1,7 @@
 {
   "name": "calico-policy-visualiser",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Calico Network Policy Visualisator",
   "author": "Sergei Bulavintsev",
   "license": "MIT",
@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@codemirror/lang-yaml": "^6.1.2",
@@ -26,7 +27,9 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "1.57.0",
     "@tailwindcss/vite": "^4.1.18",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.10.1",
@@ -37,6 +40,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "playwright-core": "1.57.0",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",

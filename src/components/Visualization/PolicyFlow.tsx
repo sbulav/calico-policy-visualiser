@@ -83,7 +83,7 @@ export default function PolicyFlow() {
 
   if (!policy) {
     return (
-      <div className="flex items-center justify-center h-full text-slate-400">
+      <div className="flex items-center justify-center h-full text-fg-muted">
         <div className="text-center space-y-3">
           <div className="text-5xl opacity-30">
             <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -112,14 +112,14 @@ export default function PolicyFlow() {
       minZoom={0.1}
       maxZoom={2}
       proOptions={{ hideAttribution: true }}
-      className="bg-slate-900"
+      className="bg-canvas"
     >
       <Controls
         showInteractive={false}
-        className="!bg-slate-800 !border-slate-700 !rounded-lg !shadow-lg"
+        className="!bg-surface !border-line !rounded-lg !shadow-lg"
       />
 
-      <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#1e293b" />
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--theme-grid)" />
     </ReactFlow>
   );
 }

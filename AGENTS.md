@@ -132,8 +132,25 @@ No path aliases — use relative paths only.
 ## Styling
 
 - **Tailwind CSS v4** utility classes — no CSS modules, no CSS-in-JS
-- Dark theme only (Slate palette). CSS variables defined in `index.css` `:root`
-- Domain colors: `--color-allow` (green), `--color-deny` (red), `--color-log` (amber), `--color-pass` (blue)
+- Six themes (`midnight` default dark, `light`, `ember`, `dracula`, `nord`, `catppuccin`), picked
+  from the header Settings menu and saved in localStorage `calico-visualiser:theme`. With nothing
+  saved the OS preference decides (dark → midnight, light → light)
+- Colour only through **semantic tokens**: `bg-canvas`/`surface`/`raised`, `border-line`,
+  `text-fg`/`fg-strong`/`fg-soft`/`fg-muted`, `accent`, the actions `allow`/`deny`/`log`/`pass`,
+  `success`, and `tone-*` hues. Hues come in three strengths: `<hue>` for fills, borders and edges,
+  `<hue>-fg` for text, `<hue>-fg-strong` for emphasised text. Opacity modifiers work (`bg-allow/20`)
+- Raw palette classes (`text-slate-400`) and hex colours in `.tsx` fail `src/components/themeTokens.test.ts`.
+  Inline styles and React Flow colours use `var(--theme-*)`
+- Each theme sets raw `--theme-*` vars on `<html data-theme>`; `@theme inline` in `index.css` maps
+  them to utilities. Midnight spells out Tailwind's own values so the original look is unchanged;
+  other themes set base hues and derive `-fg` strengths with `color-mix` toward `--theme-tint`
+- Spots that were hex before themes (edge strokes, the editor caret and selection, the rule
+  highlight, the focus outline) read dedicated vars (`--theme-edge-*`, `--theme-editor-accent`,
+  `--theme-rule-highlight`, `--theme-focus`). Midnight pins them to the old hex values; other
+  themes default them to the base hues
+- `public/theme-init.js` sets `data-theme` before first paint (a same-origin file, for the CSP)
+- Adding a theme: a block in `index.css`, plus its name in `THEMES` in `src/lib/theme.ts` and
+  `public/theme-init.js` (a test fails if the two lists drift) and a label in `SettingsMenu.tsx`
 - Inline `style={}` only for dynamic values (widths, computed colors)
 - React Flow overrides use `!important` in global CSS and `!` prefix in Tailwind
 

@@ -92,19 +92,19 @@ export default function UrlPolicyModal({
     <dialog
       {...dialogProps}
       aria-labelledby={titleId}
-      className="fixed inset-0 m-auto w-[36rem] max-w-[92vw] rounded-xl border border-slate-600/80 bg-slate-800 text-slate-100 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm p-0 overflow-hidden"
+      className="fixed inset-0 m-auto w-[36rem] max-w-[92vw] rounded-xl border border-line-strong/80 bg-surface text-fg-strong shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm p-0 overflow-hidden"
     >
       {/* Fills the dialog box so only backdrop clicks target the dialog itself */}
       <div>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-700/80 bg-slate-800/95">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-line/80 bg-surface/95">
           <div>
-            <h2 id={titleId} className="text-sm font-bold text-slate-100 tracking-tight">Load or Share Policy</h2>
-            <p className="text-[0.6875rem] text-slate-400">Fetch YAML from a URL or copy a deep link.</p>
+            <h2 id={titleId} className="text-sm font-bold text-fg-strong tracking-tight">Load or Share Policy</h2>
+            <p className="text-[0.6875rem] text-fg-muted">Fetch YAML from a URL or copy a deep link.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-100 transition-colors cursor-pointer p-1 rounded-lg hover:bg-slate-700/50"
+            className="text-fg-muted hover:text-fg-strong transition-colors cursor-pointer p-1 rounded-lg hover:bg-raised/50"
             aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -115,11 +115,11 @@ export default function UrlPolicyModal({
 
         <div className="px-5 py-4 space-y-5">
           <form className="space-y-2" onSubmit={handleLoadUrl} noValidate>
-            <label htmlFor={urlInputId} className="block text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">
+            <label htmlFor={urlInputId} className="block text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">
               Load from URL
             </label>
             {fromDeepLink && (
-              <p className="text-[0.6875rem] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+              <p className="text-[0.6875rem] text-log-fg-strong bg-log/10 border border-log/30 rounded-lg px-3 py-2">
                 A link opened this dialog to load a policy from{' '}
                 <span className="font-mono font-semibold">{deepLinkHost ?? 'an unknown host'}</span>.
                 Fetch it only if you trust that source.
@@ -139,23 +139,23 @@ export default function UrlPolicyModal({
                 placeholder="https://example.com/policy.yaml"
                 aria-invalid={urlError ? true : undefined}
                 aria-describedby={urlError ? urlErrorId : undefined}
-                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-slate-900/60 border border-slate-700 text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-canvas/60 border border-line text-fg placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-accent/40"
               />
               <button
                 type="submit"
-                className="text-xs px-3 py-2 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors cursor-pointer"
+                className="text-xs px-3 py-2 rounded-lg bg-success/20 text-success-fg-strong border border-success/30 hover:bg-success/30 transition-colors cursor-pointer"
               >
                 Fetch YAML
               </button>
             </div>
             {urlError && (
-              <p id={urlErrorId} role="alert" className="text-[0.6875rem] text-red-400">{urlError}</p>
+              <p id={urlErrorId} role="alert" className="text-[0.6875rem] text-deny-fg">{urlError}</p>
             )}
-            <p className="text-[0.6875rem] text-slate-400">Requires CORS access on the remote host.</p>
+            <p className="text-[0.6875rem] text-fg-muted">Requires CORS access on the remote host.</p>
           </form>
 
           <div className="space-y-3">
-            <label htmlFor={shareInputId} className="block text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">
+            <label htmlFor={shareInputId} className="block text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">
               Share link
             </label>
             <div className="flex items-center gap-2">
@@ -166,7 +166,7 @@ export default function UrlPolicyModal({
                 value={shareLink}
                 placeholder="Load a policy to generate a link"
                 onFocus={(event) => event.target.select()}
-                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-slate-900/60 border border-slate-700 text-slate-200 placeholder:text-slate-400"
+                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-canvas/60 border border-line text-fg placeholder:text-fg-muted"
               />
               <button
                 type="button"
@@ -174,14 +174,14 @@ export default function UrlPolicyModal({
                 disabled={!shareLink}
                 className={`text-xs px-3 py-2 rounded-lg border transition-colors ${
                   shareLink
-                    ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/30 cursor-pointer'
-                    : 'bg-slate-800/60 text-slate-400 border-slate-700 cursor-not-allowed'
+                    ? 'bg-accent/20 text-accent-fg-strong border-accent/30 hover:bg-accent/30 cursor-pointer'
+                    : 'bg-surface/60 text-fg-muted border-line cursor-not-allowed'
                 }`}
               >
                 {copyStatus === 'copied' ? 'Copied' : 'Copy'}
               </button>
             </div>
-            <div role="status" className="text-[0.6875rem] text-red-400">
+            <div role="status" className="text-[0.6875rem] text-deny-fg">
               {copyStatus === 'error' && 'Copy failed. Select the link and copy manually.'}
             </div>
           </div>

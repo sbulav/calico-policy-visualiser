@@ -753,7 +753,7 @@ describe('policyToGraph — edge structure', () => {
 
     const outsideEdge = edges.find(e => e.id === 'edge-ingress-outsideCluster');
     expect(outsideEdge).toBeTruthy();
-    expect(outsideEdge!.style?.stroke).toBe('#22c55e'); // green
+    expect(outsideEdge!.style?.stroke).toBe('var(--theme-edge-allow)'); // green
     expect(outsideEdge!.animated).toBe(true);
   });
 
@@ -771,7 +771,7 @@ describe('policyToGraph — edge structure', () => {
     const { edges } = policyToGraph(policy);
 
     const outsideEdge = edges.find(e => e.id === 'edge-egress-outsideCluster');
-    expect(outsideEdge!.style?.stroke).toBe('#ef4444'); // red
+    expect(outsideEdge!.style?.stroke).toBe('var(--theme-edge-deny)'); // red
   });
 
   it('mixed allow+deny categories get amber edges', () => {
@@ -787,7 +787,7 @@ describe('policyToGraph — edge structure', () => {
     const { edges } = policyToGraph(policy);
 
     const outsideEdge = edges.find(e => e.id === 'edge-ingress-outsideCluster');
-    expect(outsideEdge!.style?.stroke).toBe('#f59e0b'); // amber
+    expect(outsideEdge!.style?.stroke).toBe('var(--theme-edge-log)'); // amber
   });
 
   it('log-only categories get amber edges', () => {
@@ -802,7 +802,7 @@ describe('policyToGraph — edge structure', () => {
     const { edges } = policyToGraph(policy);
 
     const outsideEdge = edges.find(e => e.id === 'edge-ingress-outsideCluster');
-    expect(outsideEdge!.style?.stroke).toBe('#f59e0b'); // amber for log-only
+    expect(outsideEdge!.style?.stroke).toBe('var(--theme-edge-log)'); // amber for log-only
   });
 
   it('unmanaged direction gets green animated edges', () => {
@@ -817,7 +817,7 @@ describe('policyToGraph — edge structure', () => {
 
     const egressEdges = edges.filter(e => e.id.startsWith('edge-egress'));
     for (const edge of egressEdges) {
-      expect(edge.style?.stroke).toBe('#22c55e'); // green
+      expect(edge.style?.stroke).toBe('var(--theme-edge-allow)'); // green
       expect(edge.animated).toBe(true);
     }
   });
@@ -1086,7 +1086,7 @@ describe('policyToGraph — ClusterNetworkPolicy', () => {
     expect(egressEdges).toHaveLength(3);
     for (const edge of egressEdges) {
       expect((edge.data as unknown as PolicyEdgeData).action).toBe('Pass');
-      expect(edge.style?.stroke).toBe('#3b82f6');
+      expect(edge.style?.stroke).toBe('var(--theme-edge-pass)');
     }
     const egressNode = nodes.find(n => n.id === 'egress-inCluster')!;
     expect((egressNode.data as unknown as RuleNodeData).unmanagedPassesOn).toBe(true);
@@ -1141,7 +1141,7 @@ describe('policyToGraph — ClusterNetworkPolicy', () => {
 
     const edge = edges.find(e => e.id === 'edge-ingress-inCluster')!;
     expect((edge.data as unknown as PolicyEdgeData).action).toBe('Pass');
-    expect(edge.style?.stroke).toBe('#3b82f6');
+    expect(edge.style?.stroke).toBe('var(--theme-edge-pass)');
   });
 
   it('reports undecided cluster traffic as passed on, not denied', () => {

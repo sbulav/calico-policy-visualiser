@@ -33,18 +33,18 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-dvh flex items-center justify-center bg-slate-900 text-slate-200">
+        <div className="h-dvh flex items-center justify-center bg-canvas text-fg">
           <div className="max-w-md text-center space-y-4 p-8">
-            <svg className="w-12 h-12 mx-auto text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-12 h-12 mx-auto text-deny-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
             </svg>
             <h2 className="text-lg font-semibold">Something went wrong</h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-fg-muted">
               {this.state.error?.message || 'An unexpected error occurred.'}
             </p>
             <button
               onClick={this.handleReset}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-accent/20 text-accent-fg-strong hover:bg-accent/30 border border-accent/30 transition-colors cursor-pointer"
             >
               Try again
             </button>

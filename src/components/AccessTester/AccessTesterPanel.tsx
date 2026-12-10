@@ -50,21 +50,21 @@ function LabelEditor({
             onChange={(e) => handleChange(idx, 'key', e.target.value)}
             placeholder="key"
             aria-label={`${itemName} ${idx + 1} key`}
-            className="flex-1 min-w-0 text-xs px-2 py-1 rounded bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+            className="flex-1 min-w-0 text-xs px-2 py-1 rounded bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
           />
-          <span className="text-slate-400 text-xs" aria-hidden="true">=</span>
+          <span className="text-fg-muted text-xs" aria-hidden="true">=</span>
           <input
             type="text"
             value={entry.value}
             onChange={(e) => handleChange(idx, 'value', e.target.value)}
             placeholder="value"
             aria-label={`${itemName} ${idx + 1} value`}
-            className="flex-1 min-w-0 text-xs px-2 py-1 rounded bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+            className="flex-1 min-w-0 text-xs px-2 py-1 rounded bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
           />
           <button
             type="button"
             onClick={() => handleRemove(idx)}
-            className="text-slate-400 hover:text-red-400 transition-colors cursor-pointer p-0.5"
+            className="text-fg-muted hover:text-deny-fg transition-colors cursor-pointer p-0.5"
             title="Remove"
             aria-label={`Remove ${itemName.toLowerCase()} ${idx + 1}`}
           >
@@ -77,7 +77,7 @@ function LabelEditor({
       <button
         type="button"
         onClick={handleAdd}
-        className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer"
+        className="text-xs text-accent-fg hover:text-accent-fg-strong transition-colors cursor-pointer"
       >
         {placeholder ?? '+ Add label'}
       </button>
@@ -97,10 +97,10 @@ const DEFAULT_APPLIED_TEXT: Record<AccessTestResult['verdict'], string> = {
 
 function VerdictBadge({ verdict }: { verdict: AccessTestResult['verdict'] }) {
   const config = {
-    allowed: { bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-400', label: 'ALLOWED' },
-    denied: { bg: 'bg-red-500/20', border: 'border-red-500/40', text: 'text-red-400', label: 'DENIED' },
-    passed: { bg: 'bg-blue-500/20', border: 'border-blue-500/40', text: 'text-blue-400', label: 'PASSED ON' },
-    unknown: { bg: 'bg-amber-500/20', border: 'border-amber-500/40', text: 'text-amber-400', label: 'UNKNOWN' },
+    allowed: { bg: 'bg-success/20', border: 'border-success/40', text: 'text-success-fg', label: 'ALLOWED' },
+    denied: { bg: 'bg-deny/20', border: 'border-deny/40', text: 'text-deny-fg', label: 'DENIED' },
+    passed: { bg: 'bg-pass/20', border: 'border-pass/40', text: 'text-pass-fg', label: 'PASSED ON' },
+    unknown: { bg: 'bg-log/20', border: 'border-log/40', text: 'text-log-fg', label: 'UNKNOWN' },
   }[verdict];
 
   return (
@@ -114,12 +114,12 @@ function VerdictBadge({ verdict }: { verdict: AccessTestResult['verdict'] }) {
 
 function ActionBadge({ action }: { action: string }) {
   const config: Record<string, { bg: string; text: string }> = {
-    Allow: { bg: 'bg-emerald-500/20', text: 'text-emerald-400' },
-    Deny: { bg: 'bg-red-500/20', text: 'text-red-400' },
-    Log: { bg: 'bg-amber-500/20', text: 'text-amber-400' },
-    Pass: { bg: 'bg-blue-500/20', text: 'text-blue-400' },
+    Allow: { bg: 'bg-success/20', text: 'text-success-fg' },
+    Deny: { bg: 'bg-deny/20', text: 'text-deny-fg' },
+    Log: { bg: 'bg-log/20', text: 'text-log-fg' },
+    Pass: { bg: 'bg-pass/20', text: 'text-pass-fg' },
   };
-  const c = config[action] ?? { bg: 'bg-slate-500/20', text: 'text-slate-400' };
+  const c = config[action] ?? { bg: 'bg-neutral/20', text: 'text-fg-muted' };
 
   return (
     <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-bold ${c.bg} ${c.text}`}>
@@ -144,10 +144,10 @@ function TraceRow({
   }, [entry.sourceRange, onHover]);
 
   const matchIcon = entry.matchResult.matches
-    ? 'text-emerald-400'
+    ? 'text-success-fg'
     : entry.matchResult.indeterminate
-      ? 'text-amber-400'
-      : 'text-slate-400';
+      ? 'text-log-fg'
+      : 'text-fg-muted';
 
   const matchLabel = entry.matchResult.matches
     ? 'MATCH'
@@ -159,9 +159,9 @@ function TraceRow({
     <div
       className={`px-2.5 py-1.5 rounded-lg border text-xs ${
         entry.isDecisive
-          ? 'border-indigo-500/40 bg-indigo-500/10'
-          : 'border-slate-700/50 bg-slate-800/30'
-      } hover:bg-slate-700/30 focus-visible:bg-slate-700/30 focus-visible:outline-2 focus-visible:outline-indigo-400 transition-colors cursor-default`}
+          ? 'border-accent/40 bg-accent/10'
+          : 'border-line/50 bg-surface/30'
+      } hover:bg-raised/30 focus-visible:bg-raised/30 focus-visible:outline-2 focus-visible:outline-accent-fg transition-colors cursor-default`}
       tabIndex={entry.sourceRange ? 0 : undefined}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={onLeave}
@@ -169,14 +169,14 @@ function TraceRow({
       onBlur={onLeave}
     >
       <div className="flex items-center gap-2 mb-0.5">
-        <span className="text-slate-400 font-mono text-[0.625rem]">#{entry.ruleIndex + 1}</span>
+        <span className="text-fg-muted font-mono text-[0.625rem]">#{entry.ruleIndex + 1}</span>
         <ActionBadge action={entry.action} />
         <span className={`text-[0.625rem] font-semibold ${matchIcon}`}>{matchLabel}</span>
         {entry.isDecisive && (
-          <span className="text-[0.625rem] font-semibold text-indigo-400 ml-auto">DECISIVE</span>
+          <span className="text-[0.625rem] font-semibold text-accent-fg ml-auto">DECISIVE</span>
         )}
       </div>
-      <p className="text-slate-400 text-[0.6875rem] leading-snug">{entry.matchResult.reason}</p>
+      <p className="text-fg-muted text-[0.6875rem] leading-snug">{entry.matchResult.reason}</p>
     </div>
   );
 }
@@ -308,19 +308,19 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
   const hasEgress = policyTypes.includes('Egress');
 
   return (
-    <div className="h-full flex flex-col bg-slate-850 overflow-hidden">
+    <div className="h-full flex flex-col bg-canvas overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 h-9 border-b border-slate-700/50 bg-slate-800/50 shrink-0">
+      <div className="flex items-center justify-between px-3 h-9 border-b border-line/50 bg-surface/50 shrink-0">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="w-4 h-4 text-accent-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
-          <h2 className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Access Tester</h2>
+          <h2 className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Access Tester</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer p-0.5 rounded hover:bg-slate-700/50"
+          className="text-fg-muted hover:text-fg transition-colors cursor-pointer p-0.5 rounded hover:bg-raised/50"
           aria-label="Close access tester"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -332,21 +332,21 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {/* Disclaimer */}
-        <div className="text-[0.625rem] text-amber-400/70 bg-amber-500/5 border border-amber-500/20 rounded-lg px-2.5 py-1.5 leading-snug">
+        <div className="text-[0.625rem] text-log-fg/70 bg-log/5 border border-log/20 rounded-lg px-2.5 py-1.5 leading-snug">
           This is a best-effort emulation, not a real Calico policy engine. It evaluates a single
           policy in isolation. Real Calico evaluates all policies across tiers. Do not use for
           production security decisions.
         </div>
 
         {!state.policy ? (
-          <div className="text-xs text-slate-400 text-center py-8">
+          <div className="text-xs text-fg-muted text-center py-8">
             Load a policy first to test access
           </div>
         ) : (
           <>
             {/* Direction toggle */}
             <div>
-              <span id={`${fieldId}-direction`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+              <span id={`${fieldId}-direction`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                 Traffic Direction
               </span>
               <div className="flex gap-1" role="group" aria-labelledby={`${fieldId}-direction`}>
@@ -356,11 +356,11 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                   onClick={() => { setDirection('ingress'); setResult(null); }}
                   className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors cursor-pointer ${
                     direction === 'ingress'
-                      ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
-                      : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-600'
+                      ? 'bg-accent/20 border-accent/40 text-accent-fg-strong'
+                      : 'bg-surface border-line text-fg-muted hover:border-line-strong'
                   }`}
                 >
-                  Ingress {!hasIngress && <span className="text-[0.5625rem] text-slate-400">(unmanaged)</span>}
+                  Ingress {!hasIngress && <span className="text-[0.5625rem] text-fg-muted">(unmanaged)</span>}
                 </button>
                 <button
                   type="button"
@@ -368,18 +368,18 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                   onClick={() => { setDirection('egress'); setResult(null); }}
                   className={`flex-1 text-xs py-1.5 rounded-lg border transition-colors cursor-pointer ${
                     direction === 'egress'
-                      ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
-                      : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-600'
+                      ? 'bg-accent/20 border-accent/40 text-accent-fg-strong'
+                      : 'bg-surface border-line text-fg-muted hover:border-line-strong'
                   }`}
                 >
-                  Egress {!hasEgress && <span className="text-[0.5625rem] text-slate-400">(unmanaged)</span>}
+                  Egress {!hasEgress && <span className="text-[0.5625rem] text-fg-muted">(unmanaged)</span>}
                 </button>
               </div>
             </div>
 
             {/* Endpoint type selector */}
             <div>
-              <span id={`${fieldId}-endpoint-type`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+              <span id={`${fieldId}-endpoint-type`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                 {direction === 'ingress' ? 'Source' : 'Destination'} Type
               </span>
               <div className="grid grid-cols-2 gap-1" role="group" aria-labelledby={`${fieldId}-endpoint-type`}>
@@ -397,8 +397,8 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                     onClick={() => { setEndpointType(type); setResult(null); }}
                     className={`text-xs py-1.5 rounded-lg border transition-colors cursor-pointer ${
                       endpointType === type
-                        ? 'bg-indigo-500/20 border-indigo-500/40 text-indigo-300'
-                        : 'bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-600'
+                        ? 'bg-accent/20 border-accent/40 text-accent-fg-strong'
+                        : 'bg-surface border-line text-fg-muted hover:border-line-strong'
                     }`}
                   >
                     {label}
@@ -411,7 +411,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
             <div className="space-y-2">
               {endpointType === 'ip' && (
                 <div>
-                  <label htmlFor={`${fieldId}-ip`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                  <label htmlFor={`${fieldId}-ip`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                     IP Address
                   </label>
                   <input
@@ -420,7 +420,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                     value={ip}
                     onChange={(e) => { setIp(e.target.value); setResult(null); }}
                     placeholder="e.g. 10.0.1.5 or 8.8.8.8"
-                    className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                    className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                   />
                 </div>
               )}
@@ -428,14 +428,14 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               {endpointType === 'podLabels' && (
                 <div className="space-y-2">
                   <div>
-                    <span className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                    <span className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                       Pod Labels
                     </span>
                     <LabelEditor labels={podLabels} onChange={(l) => { setPodLabels(l); setResult(null); }} itemName="Pod label" />
                   </div>
                   <div>
-                    <label htmlFor={`${fieldId}-pod-namespace`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                      Namespace Name <span className="normal-case tracking-normal font-normal text-slate-400">(opt., for namespaceSelector)</span>
+                    <label htmlFor={`${fieldId}-pod-namespace`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                      Namespace Name <span className="normal-case tracking-normal font-normal text-fg-muted">(opt., for namespaceSelector)</span>
                     </label>
                     <input
                       id={`${fieldId}-pod-namespace`}
@@ -443,12 +443,12 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={namespace}
                       onChange={(e) => { setNamespace(e.target.value); setResult(null); }}
                       placeholder="e.g. database"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                   <div>
-                    <span className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                      Namespace Labels <span className="normal-case tracking-normal font-normal text-slate-400">(opt., overrides name)</span>
+                    <span className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                      Namespace Labels <span className="normal-case tracking-normal font-normal text-fg-muted">(opt., overrides name)</span>
                     </span>
                     <LabelEditor labels={namespaceLabels} onChange={(l) => { setNamespaceLabels(l); setResult(null); }} placeholder="+ Add namespace label" itemName="Namespace label" />
                   </div>
@@ -458,7 +458,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               {endpointType === 'namespace' && (
                 <div className="space-y-2">
                   <div>
-                    <label htmlFor={`${fieldId}-namespace`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                    <label htmlFor={`${fieldId}-namespace`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                       Namespace Name
                     </label>
                     <input
@@ -467,12 +467,12 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={namespace}
                       onChange={(e) => { setNamespace(e.target.value); setResult(null); }}
                       placeholder="e.g. backend"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                   <div>
-                    <span className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                      Namespace Labels <span className="normal-case tracking-normal font-normal text-slate-400">(optional)</span>
+                    <span className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                      Namespace Labels <span className="normal-case tracking-normal font-normal text-fg-muted">(optional)</span>
                     </span>
                     <LabelEditor labels={namespaceLabels} onChange={(l) => { setNamespaceLabels(l); setResult(null); }} placeholder="+ Add namespace label" itemName="Namespace label" />
                   </div>
@@ -482,7 +482,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               {endpointType === 'serviceAccount' && (
                 <div className="space-y-2">
                   <div>
-                    <label htmlFor={`${fieldId}-service-account`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                    <label htmlFor={`${fieldId}-service-account`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                       ServiceAccount Name
                     </label>
                     <input
@@ -491,12 +491,12 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={serviceAccountName}
                       onChange={(e) => { setServiceAccountName(e.target.value); setResult(null); }}
                       placeholder="e.g. backend-api"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                   <div>
-                    <label htmlFor={`${fieldId}-sa-namespace`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                      Namespace <span className="normal-case tracking-normal font-normal text-slate-400">(optional, for scoped SA matching)</span>
+                    <label htmlFor={`${fieldId}-sa-namespace`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                      Namespace <span className="normal-case tracking-normal font-normal text-fg-muted">(optional, for scoped SA matching)</span>
                     </label>
                     <input
                       id={`${fieldId}-sa-namespace`}
@@ -504,7 +504,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={namespace}
                       onChange={(e) => { setNamespace(e.target.value); setResult(null); }}
                       placeholder="e.g. default"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                 </div>
@@ -513,7 +513,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               {endpointType === 'service' && (
                 <div className="space-y-2">
                   <div>
-                    <label htmlFor={`${fieldId}-service`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                    <label htmlFor={`${fieldId}-service`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                       Service Name
                     </label>
                     <input
@@ -522,11 +522,11 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={serviceName}
                       onChange={(e) => { setServiceName(e.target.value); setResult(null); }}
                       placeholder="e.g. kube-dns"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                   <div>
-                    <label htmlFor={`${fieldId}-service-namespace`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
+                    <label htmlFor={`${fieldId}-service-namespace`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
                       Service Namespace
                     </label>
                     <input
@@ -535,7 +535,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       value={serviceNamespace}
                       onChange={(e) => { setServiceNamespace(e.target.value); setResult(null); }}
                       placeholder="e.g. kube-system"
-                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none placeholder:text-slate-400"
+                      className="w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none placeholder:text-fg-muted"
                     />
                   </div>
                 </div>
@@ -544,14 +544,14 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
               {/* Protocol and Port — always shown */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor={`${fieldId}-protocol`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                    Protocol <span className="normal-case tracking-normal font-normal text-slate-400">(opt.)</span>
+                  <label htmlFor={`${fieldId}-protocol`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                    Protocol <span className="normal-case tracking-normal font-normal text-fg-muted">(opt.)</span>
                   </label>
                   <select
                     id={`${fieldId}-protocol`}
                     value={protocol}
                     onChange={(e) => { setProtocol(e.target.value); setResult(null); }}
-                    className="w-full text-xs px-2 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border border-slate-600 focus:border-indigo-500 focus:outline-none cursor-pointer"
+                    className="w-full text-xs px-2 py-1.5 rounded-lg bg-raised/80 text-fg border border-line-strong focus:border-accent focus:outline-none cursor-pointer"
                   >
                     <option value="">Any</option>
                     <option value="TCP">TCP</option>
@@ -561,8 +561,8 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${fieldId}-port`} className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1 block">
-                    Port <span className="normal-case tracking-normal font-normal text-slate-400">(opt.)</span>
+                  <label htmlFor={`${fieldId}-port`} className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1 block">
+                    Port <span className="normal-case tracking-normal font-normal text-fg-muted">(opt.)</span>
                   </label>
                   <input
                     id={`${fieldId}-port`}
@@ -573,14 +573,14 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                     placeholder="e.g. 443"
                     aria-invalid={portError ? true : undefined}
                     aria-describedby={portError ? `${fieldId}-port-error` : undefined}
-                    className={`w-full text-xs px-2.5 py-1.5 rounded-lg bg-slate-700/80 text-slate-200 border focus:border-indigo-500 focus:outline-none placeholder:text-slate-400 ${
-                      portError ? 'border-red-500' : 'border-slate-600'
+                    className={`w-full text-xs px-2.5 py-1.5 rounded-lg bg-raised/80 text-fg border focus:border-accent focus:outline-none placeholder:text-fg-muted ${
+                      portError ? 'border-deny' : 'border-line-strong'
                     }`}
                   />
                 </div>
               </div>
               {portError && (
-                <p id={`${fieldId}-port-error`} role="alert" className="text-[0.6875rem] text-red-400">
+                <p id={`${fieldId}-port-error`} role="alert" className="text-[0.6875rem] text-deny-fg">
                   {portError}
                 </p>
               )}
@@ -593,21 +593,21 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                 onClick={handleTest}
                 disabled={hasParseError}
                 aria-describedby={hasParseError ? `${fieldId}-parse-error` : undefined}
-                className="flex-1 text-xs py-2 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white font-semibold transition-colors cursor-pointer disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="flex-1 text-xs py-2 rounded-lg bg-accent hover:bg-accent-strong text-on-accent font-semibold transition-colors cursor-pointer disabled:bg-raised disabled:text-fg-muted disabled:cursor-not-allowed"
               >
                 Check Access
               </button>
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-xs px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-300 font-semibold border border-slate-600 transition-colors cursor-pointer"
+                className="text-xs px-3 py-2 rounded-lg bg-raised hover:bg-raised-strong text-fg-soft font-semibold border border-line-strong transition-colors cursor-pointer"
               >
                 Reset
               </button>
             </div>
 
             {hasParseError && (
-              <p id={`${fieldId}-parse-error`} className="text-[0.6875rem] text-amber-300">
+              <p id={`${fieldId}-parse-error`} className="text-[0.6875rem] text-log-fg-strong">
                 Fix the YAML error to test access against the policy in the editor.
               </p>
             )}
@@ -624,15 +624,15 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                 <div className="flex items-center justify-between">
                   <VerdictBadge verdict={result.verdict} />
                   {result.appliedDefault && (
-                    <span className="text-[0.625rem] text-slate-400">default applied</span>
+                    <span className="text-[0.625rem] text-fg-muted">default applied</span>
                   )}
                 </div>
-                <p className="text-xs text-slate-300 leading-snug">{result.reason}</p>
+                <p className="text-xs text-fg-soft leading-snug">{result.reason}</p>
 
                 {/* Rule trace */}
                 {result.trace.length > 0 && (
                   <div>
-                    <h4 className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
+                    <h4 className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold mb-1.5">
                       Rule Evaluation Trace
                     </h4>
                     <div className="space-y-1">
@@ -646,7 +646,7 @@ export default function AccessTesterPanel({ onClose }: AccessTesterPanelProps) {
                       ))}
                     </div>
                     {result.appliedDefault && (
-                      <div className="px-2.5 py-1.5 mt-1 rounded-lg border border-slate-700/50 bg-slate-800/30 text-xs text-slate-400">
+                      <div className="px-2.5 py-1.5 mt-1 rounded-lg border border-line/50 bg-surface/30 text-xs text-fg-muted">
                         No rule matched — {DEFAULT_APPLIED_TEXT[result.verdict]}
                       </div>
                     )}

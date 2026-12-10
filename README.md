@@ -190,7 +190,7 @@ src/
 - React 19, TypeScript 5.9, Vite 7
 - React Flow (@xyflow/react) for the graph
 - CodeMirror 6 (@uiw/react-codemirror) for YAML
-- Tailwind CSS 4, dark theme with Slate palette
+- Tailwind CSS 4 with semantic theme tokens; six themes (Midnight, Light, Ember, Dracula, Nord, Catppuccin) under Settings
 - js-yaml for parsing
 - Vitest 4 for tests
 - State: React Context + useReducer (no external state library)

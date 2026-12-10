@@ -1,65 +1,443 @@
 @import "tailwindcss";
 
-:root {
+/*
+ * Theme tokens
+ * ------------
+ * Components colour themselves only through the semantic utilities mapped in
+ * `@theme inline` below (bg-surface, text-fg-muted, border-allow/30, …);
+ * src/components/themeTokens.test.ts fails on raw palette classes or hex.
+ *
+ * Each theme sets raw `--theme-*` variables on <html data-theme="…">, which
+ * public/theme-init.js applies before first paint. Hue tokens come in three
+ * strengths: `<hue>` (fills, borders, edges), `<hue>-fg` (text) and
+ * `<hue>-fg-strong` (emphasised text). Midnight spells all three out with
+ * Tailwind's own values so the original look is unchanged; other themes set
+ * the base hue and derive the text strengths by mixing toward `--theme-tint`
+ * (white on dark themes, black on light), which keeps text readable.
+ *
+ * Adding a theme: add a block here, then its name to THEMES in
+ * src/lib/theme.ts and public/theme-init.js.
+ */
+
+/* Derived text strengths for every theme except midnight (overridden below). */
+:root[data-theme] {
+  --theme-accent-fg: color-mix(in oklab, var(--theme-accent) 70%, var(--theme-tint));
+  --theme-accent-fg-strong: color-mix(in oklab, var(--theme-accent) 50%, var(--theme-tint));
+  --theme-allow-fg: color-mix(in oklab, var(--theme-allow) 70%, var(--theme-tint));
+  --theme-allow-fg-strong: color-mix(in oklab, var(--theme-allow) 50%, var(--theme-tint));
+  --theme-deny-fg: color-mix(in oklab, var(--theme-deny) 70%, var(--theme-tint));
+  --theme-deny-fg-strong: color-mix(in oklab, var(--theme-deny) 50%, var(--theme-tint));
+  --theme-log-fg: color-mix(in oklab, var(--theme-log) 70%, var(--theme-tint));
+  --theme-log-fg-strong: color-mix(in oklab, var(--theme-log) 50%, var(--theme-tint));
+  --theme-pass-fg: color-mix(in oklab, var(--theme-pass) 70%, var(--theme-tint));
+  --theme-pass-fg-strong: color-mix(in oklab, var(--theme-pass) 50%, var(--theme-tint));
+  --theme-success-fg: color-mix(in oklab, var(--theme-success) 70%, var(--theme-tint));
+  --theme-success-fg-strong: color-mix(in oklab, var(--theme-success) 50%, var(--theme-tint));
+  --theme-tone-orange-fg: color-mix(in oklab, var(--theme-tone-orange) 70%, var(--theme-tint));
+  --theme-tone-orange-fg-strong: color-mix(in oklab, var(--theme-tone-orange) 50%, var(--theme-tint));
+  --theme-tone-cyan-fg: color-mix(in oklab, var(--theme-tone-cyan) 70%, var(--theme-tint));
+  --theme-tone-cyan-fg-strong: color-mix(in oklab, var(--theme-tone-cyan) 50%, var(--theme-tint));
+  --theme-tone-purple-fg: color-mix(in oklab, var(--theme-tone-purple) 70%, var(--theme-tint));
+  --theme-tone-purple-fg-strong: color-mix(in oklab, var(--theme-tone-purple) 50%, var(--theme-tint));
+  --theme-tone-violet-fg: color-mix(in oklab, var(--theme-tone-violet) 70%, var(--theme-tint));
+  --theme-tone-violet-fg-strong: color-mix(in oklab, var(--theme-tone-violet) 50%, var(--theme-tint));
+  --theme-tone-teal-fg: color-mix(in oklab, var(--theme-tone-teal) 70%, var(--theme-tint));
+  --theme-tone-teal-fg-strong: color-mix(in oklab, var(--theme-tone-teal) 50%, var(--theme-tint));
+  --theme-tone-rose-fg: color-mix(in oklab, var(--theme-tone-rose) 70%, var(--theme-tint));
+  --theme-tone-rose-fg-strong: color-mix(in oklab, var(--theme-tone-rose) 50%, var(--theme-tint));
+
+  /* Colours that used to be hex literals. Midnight pins their old values. */
+  --theme-edge-allow: var(--theme-allow);
+  --theme-edge-deny: var(--theme-deny);
+  --theme-edge-log: var(--theme-log);
+  --theme-edge-pass: var(--theme-pass);
+  /* Edge label text mixes the stroke toward fg-strong to stay readable. */
+  --theme-edge-label-strength: 70%;
+  --theme-editor-accent: var(--theme-accent);
+  --theme-focus: var(--theme-accent-fg);
+  --theme-rule-highlight: var(--theme-log-fg);
+}
+
+/* Midnight — the original slate/indigo look, with Tailwind's exact values. */
+:root:not([data-theme]),
+:root[data-theme="midnight"] {
   color-scheme: dark;
-  --color-allow: #22c55e;
-  --color-deny: #ef4444;
-  --color-log: #f59e0b;
-  --color-pass: #3b82f6;
-  --color-bg: #0f172a;
-  --color-surface: #1e293b;
-  --color-surface-hover: #334155;
-  --color-border: #334155;
-  --color-text: #e2e8f0;
-  --color-text-muted: #94a3b8;
-  --color-accent: #6366f1;
+  --theme-tint: #fff;
+
+  --theme-canvas: oklch(20.8% 0.042 265.755);
+  --theme-surface: oklch(27.9% 0.041 260.031);
+  --theme-raised: oklch(37.2% 0.044 257.287);
+  --theme-raised-strong: oklch(44.6% 0.043 257.281);
+  --theme-neutral: oklch(55.4% 0.046 257.417);
+  --theme-line: oklch(37.2% 0.044 257.287);
+  --theme-line-strong: oklch(44.6% 0.043 257.281);
+  --theme-grid: oklch(27.9% 0.041 260.031);
+  --theme-fg-strong: oklch(96.8% 0.007 247.896);
+  --theme-fg: oklch(92.9% 0.013 255.508);
+  --theme-fg-soft: oklch(86.9% 0.022 252.894);
+  --theme-fg-muted: oklch(70.4% 0.04 256.788);
+  --theme-on-accent: #fff;
+
+  --theme-accent: oklch(58.5% 0.233 277.117);
+  --theme-accent-strong: oklch(51.1% 0.262 276.966);
+  --theme-accent-fg: oklch(67.3% 0.182 276.935);
+  --theme-accent-fg-strong: oklch(78.5% 0.115 274.713);
+  --theme-allow: oklch(72.3% 0.219 149.579);
+  --theme-allow-fg: oklch(79.2% 0.209 151.711);
+  --theme-allow-fg-strong: oklch(87.1% 0.15 154.449);
+  --theme-deny: oklch(63.7% 0.237 25.331);
+  --theme-deny-fg: oklch(70.4% 0.191 22.216);
+  --theme-deny-fg-strong: oklch(80.8% 0.114 19.571);
+  --theme-log: oklch(76.9% 0.188 70.08);
+  --theme-log-fg: oklch(82.8% 0.189 84.429);
+  --theme-log-fg-strong: oklch(87.9% 0.169 91.605);
+  --theme-pass: oklch(62.3% 0.214 259.815);
+  --theme-pass-fg: oklch(70.7% 0.165 254.624);
+  --theme-pass-fg-strong: oklch(80.9% 0.105 251.813);
+  --theme-success: oklch(69.6% 0.17 162.48);
+  --theme-success-fg: oklch(76.5% 0.177 163.223);
+  --theme-success-fg-strong: oklch(84.5% 0.143 164.978);
+  --theme-tone-orange: oklch(70.5% 0.213 47.604);
+  --theme-tone-orange-fg: oklch(75% 0.183 55.934);
+  --theme-tone-orange-fg-strong: oklch(83.7% 0.128 66.29);
+  --theme-tone-cyan: oklch(71.5% 0.143 215.221);
+  --theme-tone-cyan-fg: oklch(78.9% 0.154 211.53);
+  --theme-tone-cyan-fg-strong: oklch(86.5% 0.127 207.078);
+  --theme-tone-purple: oklch(62.7% 0.265 303.9);
+  --theme-tone-purple-fg: oklch(71.4% 0.203 305.504);
+  --theme-tone-purple-fg-strong: oklch(82.7% 0.119 306.383);
+  --theme-tone-violet: oklch(60.6% 0.25 292.717);
+  --theme-tone-violet-fg: oklch(70.2% 0.183 293.541);
+  --theme-tone-violet-fg-strong: oklch(81.1% 0.111 293.571);
+  --theme-tone-teal: oklch(70.4% 0.14 182.503);
+  --theme-tone-teal-fg: oklch(77.7% 0.152 181.912);
+  --theme-tone-teal-fg-strong: oklch(85.5% 0.138 181.071);
+  --theme-tone-rose: oklch(64.5% 0.246 16.439);
+  --theme-tone-rose-fg: oklch(71.2% 0.194 13.428);
+  --theme-tone-rose-fg-strong: oklch(81% 0.117 11.638);
+
+  --theme-syntax-keyword: #c084fc;
+  --theme-syntax-string: #86efac;
+  --theme-syntax-number: #fbbf24;
+  --theme-syntax-atom: #f472b6;
+  --theme-syntax-property: #67e8f9;
+  --theme-syntax-meta: #818cf8;
+
+  --theme-edge-allow: #22c55e;
+  --theme-edge-deny: #ef4444;
+  --theme-edge-log: #f59e0b;
+  --theme-edge-pass: #3b82f6;
+  --theme-edge-label-strength: 100%;
+  --theme-editor-accent: #6366f1;
+  --theme-focus: #818cf8;
+  --theme-rule-highlight: #fbbf24;
+}
+
+/* Light — white surfaces, 600-strength hues darkened further for text. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-tint: #000;
+
+  --theme-canvas: #f8fafc;
+  --theme-surface: #ffffff;
+  --theme-raised: #f1f5f9;
+  --theme-raised-strong: #e2e8f0;
+  --theme-neutral: #94a3b8;
+  --theme-line: #e2e8f0;
+  --theme-line-strong: #cbd5e1;
+  --theme-grid: #cbd5e1;
+  --theme-fg-strong: #0f172a;
+  --theme-fg: #1e293b;
+  --theme-fg-soft: #334155;
+  --theme-fg-muted: #64748b;
+  --theme-on-accent: #ffffff;
+
+  --theme-accent: #4f46e5;
+  --theme-accent-strong: #4338ca;
+  --theme-allow: #16a34a;
+  --theme-deny: #dc2626;
+  --theme-log: #d97706;
+  --theme-pass: #2563eb;
+  --theme-success: #059669;
+  --theme-tone-orange: #ea580c;
+  --theme-tone-cyan: #0891b2;
+  --theme-tone-purple: #9333ea;
+  --theme-tone-violet: #7c3aed;
+  --theme-tone-teal: #0d9488;
+  --theme-tone-rose: #e11d48;
+
+  --theme-syntax-keyword: #7c3aed;
+  --theme-syntax-string: #15803d;
+  --theme-syntax-number: #b45309;
+  --theme-syntax-atom: #be185d;
+  --theme-syntax-property: #0e7490;
+  --theme-syntax-meta: #4338ca;
+
+  --theme-edge-label-strength: 60%;
+}
+
+/* Ember — warm stone neutrals with an orange accent. */
+:root[data-theme="ember"] {
+  color-scheme: dark;
+  --theme-tint: #fff;
+
+  --theme-canvas: #1c1917;
+  --theme-surface: #292524;
+  --theme-raised: #44403c;
+  --theme-raised-strong: #57534e;
+  --theme-neutral: #78716c;
+  --theme-line: #44403c;
+  --theme-line-strong: #57534e;
+  --theme-grid: #292524;
+  --theme-fg-strong: #fafaf9;
+  --theme-fg: #e7e5e4;
+  --theme-fg-soft: #d6d3d1;
+  --theme-fg-muted: #a8a29e;
+  --theme-on-accent: #1c1917;
+
+  --theme-accent: #f97316;
+  --theme-accent-strong: #fb923c;
+  --theme-allow: #22c55e;
+  --theme-deny: #ef4444;
+  --theme-log: #eab308;
+  --theme-pass: #3b82f6;
+  --theme-success: #10b981;
+  --theme-tone-orange: #f59e0b;
+  --theme-tone-cyan: #06b6d4;
+  --theme-tone-purple: #a855f7;
+  --theme-tone-violet: #8b5cf6;
+  --theme-tone-teal: #14b8a6;
+  --theme-tone-rose: #f43f5e;
+
+  --theme-syntax-keyword: #c084fc;
+  --theme-syntax-string: #86efac;
+  --theme-syntax-number: #fbbf24;
+  --theme-syntax-atom: #f472b6;
+  --theme-syntax-property: #fdba74;
+  --theme-syntax-meta: #fb923c;
+}
+
+/* Dracula */
+:root[data-theme="dracula"] {
+  color-scheme: dark;
+  --theme-tint: #fff;
+
+  --theme-canvas: #21222c;
+  --theme-surface: #282a36;
+  --theme-raised: #44475a;
+  --theme-raised-strong: #565970;
+  --theme-neutral: #6272a4;
+  --theme-line: #44475a;
+  --theme-line-strong: #565970;
+  --theme-grid: #343746;
+  --theme-fg-strong: #f8f8f2;
+  --theme-fg: #f8f8f2;
+  --theme-fg-soft: #e2e2dc;
+  --theme-fg-muted: #9da3c4;
+  --theme-on-accent: #21222c;
+
+  --theme-accent: #bd93f9;
+  --theme-accent-strong: #d6bcfa;
+  --theme-allow: #50fa7b;
+  --theme-deny: #ff5555;
+  --theme-log: #f1fa8c;
+  --theme-pass: #82aaff;
+  --theme-success: #50fa7b;
+  --theme-tone-orange: #ffb86c;
+  --theme-tone-cyan: #8be9fd;
+  --theme-tone-purple: #bd93f9;
+  --theme-tone-violet: #a78bfa;
+  --theme-tone-teal: #5af7d4;
+  --theme-tone-rose: #ff79c6;
+
+  --theme-syntax-keyword: #ff79c6;
+  --theme-syntax-string: #f1fa8c;
+  --theme-syntax-number: #bd93f9;
+  --theme-syntax-atom: #bd93f9;
+  --theme-syntax-property: #8be9fd;
+  --theme-syntax-meta: #50fa7b;
+}
+
+/* Nord */
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --theme-tint: #fff;
+
+  --theme-canvas: #242933;
+  --theme-surface: #2e3440;
+  --theme-raised: #3b4252;
+  --theme-raised-strong: #434c5e;
+  --theme-neutral: #616e88;
+  --theme-line: #3b4252;
+  --theme-line-strong: #4c566a;
+  --theme-grid: #3b4252;
+  --theme-fg-strong: #eceff4;
+  --theme-fg: #e5e9f0;
+  --theme-fg-soft: #d8dee9;
+  --theme-fg-muted: #9aa5b8;
+  --theme-on-accent: #2e3440;
+
+  --theme-accent: #88c0d0;
+  --theme-accent-strong: #8fbcbb;
+  --theme-allow: #a3be8c;
+  --theme-deny: #bf616a;
+  --theme-log: #ebcb8b;
+  --theme-pass: #81a1c1;
+  --theme-success: #8fbcbb;
+  --theme-tone-orange: #d08770;
+  --theme-tone-cyan: #88c0d0;
+  --theme-tone-purple: #b48ead;
+  --theme-tone-violet: #a093c7;
+  --theme-tone-teal: #8fbcbb;
+  --theme-tone-rose: #d67e86;
+
+  --theme-syntax-keyword: #81a1c1;
+  --theme-syntax-string: #a3be8c;
+  --theme-syntax-number: #b48ead;
+  --theme-syntax-atom: #b48ead;
+  --theme-syntax-property: #8fbcbb;
+  --theme-syntax-meta: #5e81ac;
+}
+
+/* Catppuccin (Mocha) */
+:root[data-theme="catppuccin"] {
+  color-scheme: dark;
+  --theme-tint: #fff;
+
+  --theme-canvas: #181825;
+  --theme-surface: #1e1e2e;
+  --theme-raised: #313244;
+  --theme-raised-strong: #45475a;
+  --theme-neutral: #6c7086;
+  --theme-line: #313244;
+  --theme-line-strong: #45475a;
+  --theme-grid: #313244;
+  --theme-fg-strong: #cdd6f4;
+  --theme-fg: #cdd6f4;
+  --theme-fg-soft: #bac2de;
+  --theme-fg-muted: #a6adc8;
+  --theme-on-accent: #1e1e2e;
+
+  --theme-accent: #cba6f7;
+  --theme-accent-strong: #b4befe;
+  --theme-allow: #a6e3a1;
+  --theme-deny: #f38ba8;
+  --theme-log: #f9e2af;
+  --theme-pass: #89b4fa;
+  --theme-success: #94e2d5;
+  --theme-tone-orange: #fab387;
+  --theme-tone-cyan: #89dceb;
+  --theme-tone-purple: #cba6f7;
+  --theme-tone-violet: #b4befe;
+  --theme-tone-teal: #94e2d5;
+  --theme-tone-rose: #eba0ac;
+
+  --theme-syntax-keyword: #cba6f7;
+  --theme-syntax-string: #a6e3a1;
+  --theme-syntax-number: #fab387;
+  --theme-syntax-atom: #f5c2e7;
+  --theme-syntax-property: #89b4fa;
+  --theme-syntax-meta: #f9e2af;
+}
+
+@theme inline {
+  --color-canvas: var(--theme-canvas);
+  --color-surface: var(--theme-surface);
+  --color-raised: var(--theme-raised);
+  --color-raised-strong: var(--theme-raised-strong);
+  --color-neutral: var(--theme-neutral);
+  --color-line: var(--theme-line);
+  --color-line-strong: var(--theme-line-strong);
+  --color-fg-strong: var(--theme-fg-strong);
+  --color-fg: var(--theme-fg);
+  --color-fg-soft: var(--theme-fg-soft);
+  --color-fg-muted: var(--theme-fg-muted);
+  --color-on-accent: var(--theme-on-accent);
+
+  --color-accent: var(--theme-accent);
+  --color-accent-strong: var(--theme-accent-strong);
+  --color-accent-fg: var(--theme-accent-fg);
+  --color-accent-fg-strong: var(--theme-accent-fg-strong);
+  --color-allow: var(--theme-allow);
+  --color-allow-fg: var(--theme-allow-fg);
+  --color-allow-fg-strong: var(--theme-allow-fg-strong);
+  --color-deny: var(--theme-deny);
+  --color-deny-fg: var(--theme-deny-fg);
+  --color-deny-fg-strong: var(--theme-deny-fg-strong);
+  --color-log: var(--theme-log);
+  --color-log-fg: var(--theme-log-fg);
+  --color-log-fg-strong: var(--theme-log-fg-strong);
+  --color-pass: var(--theme-pass);
+  --color-pass-fg: var(--theme-pass-fg);
+  --color-pass-fg-strong: var(--theme-pass-fg-strong);
+  --color-success: var(--theme-success);
+  --color-success-fg: var(--theme-success-fg);
+  --color-success-fg-strong: var(--theme-success-fg-strong);
+  --color-tone-orange: var(--theme-tone-orange);
+  --color-tone-orange-fg: var(--theme-tone-orange-fg);
+  --color-tone-orange-fg-strong: var(--theme-tone-orange-fg-strong);
+  --color-tone-cyan: var(--theme-tone-cyan);
+  --color-tone-cyan-fg: var(--theme-tone-cyan-fg);
+  --color-tone-cyan-fg-strong: var(--theme-tone-cyan-fg-strong);
+  --color-tone-purple: var(--theme-tone-purple);
+  --color-tone-purple-fg: var(--theme-tone-purple-fg);
+  --color-tone-purple-fg-strong: var(--theme-tone-purple-fg-strong);
+  --color-tone-violet: var(--theme-tone-violet);
+  --color-tone-violet-fg: var(--theme-tone-violet-fg);
+  --color-tone-violet-fg-strong: var(--theme-tone-violet-fg-strong);
+  --color-tone-teal: var(--theme-tone-teal);
+  --color-tone-teal-fg: var(--theme-tone-teal-fg);
+  --color-tone-teal-fg-strong: var(--theme-tone-teal-fg-strong);
+  --color-tone-rose: var(--theme-tone-rose);
+  --color-tone-rose-fg: var(--theme-tone-rose-fg);
+  --color-tone-rose-fg-strong: var(--theme-tone-rose-fg-strong);
 }
 
 html, body, #root {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  background-color: var(--theme-canvas);
+  color: var(--theme-fg);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* React Flow overrides */
 .react-flow__background {
-  background-color: var(--color-bg) !important;
+  background-color: var(--theme-canvas) !important;
 }
 
 .react-flow__minimap {
-  background-color: var(--color-surface) !important;
-  border: 1px solid var(--color-border) !important;
+  background-color: var(--theme-surface) !important;
+  border: 1px solid var(--theme-line) !important;
   border-radius: 8px;
 }
 
 .react-flow__controls {
-  background-color: var(--color-surface) !important;
-  border: 1px solid var(--color-border) !important;
+  background-color: var(--theme-surface) !important;
+  border: 1px solid var(--theme-line) !important;
   border-radius: 8px;
   overflow: hidden;
 }
 
 .react-flow__controls-button {
-  background-color: var(--color-surface) !important;
-  border-bottom: 1px solid var(--color-border) !important;
-  fill: var(--color-text) !important;
+  background-color: var(--theme-surface) !important;
+  border-bottom: 1px solid var(--theme-line) !important;
+  fill: var(--theme-fg) !important;
 }
 
 .react-flow__controls-button:hover {
-  background-color: var(--color-surface-hover) !important;
+  background-color: var(--theme-raised) !important;
 }
 
 .react-flow__controls-button svg {
-  fill: var(--color-text-muted) !important;
+  fill: var(--theme-fg-muted) !important;
 }
 
 /* Scrollbar styling (standard properties — supported in all modern browsers) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border) var(--color-bg);
+  scrollbar-color: var(--theme-line) var(--theme-canvas);
 }
 
 /* Ports overflow tooltip */
@@ -75,9 +453,9 @@ html, body, #root {
   position: absolute;
   bottom: calc(100% + 6px);
   right: 0;
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
+  background-color: var(--theme-surface);
+  color: var(--theme-fg);
+  border: 1px solid var(--theme-line);
   border-radius: 6px;
   padding: 6px 10px;
   font-size: 0.625rem;
@@ -99,13 +477,60 @@ html, body, #root {
 }
 
 .ports-hint:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--theme-focus);
   outline-offset: 1px;
   border-radius: 2px;
 }
 
 /* CodeMirror rule highlight — shown when hovering a rule card in the visualization */
 .cm-highlighted-rule {
-  background-color: rgba(251, 191, 36, 0.12) !important;
-  border-left: 2px solid rgba(251, 191, 36, 0.6);
+  background-color: color-mix(in srgb, var(--theme-rule-highlight) 12%, transparent) !important;
+  border-left: 2px solid color-mix(in srgb, var(--theme-rule-highlight) 60%, transparent);
+}
+
+/* Library chrome with no theme hook of its own: CodeMirror's search panel,
+   tooltips and fold chip, and React Flow's drag-selection box. Midnight keeps
+   the libraries' dark defaults, which is how it looked before themes. */
+:root[data-theme]:not([data-theme="midnight"]) {
+  --xy-selection-background-color: color-mix(in srgb, var(--theme-accent) 8%, transparent);
+  --xy-selection-border: 1px dotted var(--theme-accent);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-panels {
+  background-color: var(--theme-surface);
+  color: var(--theme-fg);
+  border-color: var(--theme-line);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-textfield {
+  background-color: var(--theme-canvas);
+  color: var(--theme-fg);
+  border-color: var(--theme-line-strong);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-button {
+  background-image: none;
+  background-color: var(--theme-raised);
+  color: var(--theme-fg);
+  border-color: var(--theme-line-strong);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-searchMatch {
+  background-color: color-mix(in srgb, var(--theme-log) 30%, transparent);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-searchMatch-selected {
+  background-color: color-mix(in srgb, var(--theme-accent) 35%, transparent);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-foldPlaceholder {
+  background-color: var(--theme-raised);
+  color: var(--theme-fg-muted);
+  border-color: var(--theme-line-strong);
+}
+
+:root[data-theme]:not([data-theme="midnight"]) .cm-editor .cm-tooltip {
+  background-color: var(--theme-surface);
+  color: var(--theme-fg);
+  border-color: var(--theme-line);
 }

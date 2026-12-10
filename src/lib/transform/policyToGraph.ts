@@ -150,6 +150,16 @@ function describeRule(rule: Rule, direction: RuleDirection, sourceRange?: Source
 
 // --- IP utilities imported from ../ipUtils ---
 
+// Edge strokes reference the theme tokens in src/index.css, so edges recolour
+// with the active theme. SVG `stroke` accepts CSS variables.
+const EDGE_COLORS = {
+  allow: 'var(--theme-edge-allow)',
+  deny: 'var(--theme-edge-deny)',
+  log: 'var(--theme-edge-log)',
+  pass: 'var(--theme-edge-pass)',
+  empty: 'var(--theme-line-strong)',
+} as const;
+
 // Well-known DNS-related IPs
 const DNS_IPS = ['169.254.25.10'];
 
@@ -788,12 +798,12 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
 
       if (!managed) {
         const passesOn = baseDefault === 'pass';
-        edgeColor = passesOn ? '#3b82f6' : '#22c55e';
+        edgeColor = passesOn ? EDGE_COLORS.pass : EDGE_COLORS.allow;
         edgeStyle = { stroke: edgeColor, strokeWidth: 2 };
         edgeAnimated = true;
         edgeData = { action: passesOn ? 'Pass' : 'Allow', rules: [], category };
       } else if (isEmpty) {
-        edgeColor = '#475569';
+        edgeColor = EDGE_COLORS.empty;
         edgeStyle = { stroke: edgeColor, strokeWidth: 1, strokeDasharray: '6 4', opacity: 0.4 };
         edgeAnimated = false;
         edgeData = { action: 'Allow', rules: [], category };
@@ -803,14 +813,14 @@ export function policyToGraph(policy: ResolvedPolicy, ruleLineRanges?: RuleLineR
         const logOnly = hasLog && !hasAllow && !hasDeny && !hasPass;
 
         edgeColor = passOnly
-          ? '#3b82f6' // blue for pass (decision deferred to later policies)
+          ? EDGE_COLORS.pass // decision deferred to later policies
           : logOnly
-            ? '#f59e0b' // amber for log-only (no traffic decision)
+            ? EDGE_COLORS.log // log-only: no traffic decision
             : hasDeny && hasAllow
-              ? '#f59e0b' // amber for mixed allow+deny
+              ? EDGE_COLORS.log // mixed allow+deny
               : hasDeny
-                ? '#ef4444' // red for deny
-                : '#22c55e'; // green for allow
+                ? EDGE_COLORS.deny
+                : EDGE_COLORS.allow;
         edgeStyle = { stroke: edgeColor, strokeWidth: 2 };
         edgeAnimated = true;
         edgeData = { action: passOnly ? 'Pass' : logOnly ? 'Log' : hasDeny ? 'Deny' : 'Allow', rules, category };

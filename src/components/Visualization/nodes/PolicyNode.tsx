@@ -5,9 +5,9 @@ import type { EffectiveDefault, PolicyNodeData } from '../../../types/graph';
 type PolicyNodeComponentProps = NodeProps & { data: PolicyNodeData };
 
 const DEFAULT_BADGES: Record<EffectiveDefault, { label: string; className: string }> = {
-  allow: { label: 'Allow', className: 'bg-green-500/10 text-green-400 border-green-500/30' },
-  deny: { label: 'Deny', className: 'bg-red-500/10 text-red-400 border-red-500/30' },
-  pass: { label: 'Pass', className: 'bg-blue-500/10 text-blue-400 border-blue-500/30' },
+  allow: { label: 'Allow', className: 'bg-allow/10 text-allow-fg border-allow/30' },
+  deny: { label: 'Deny', className: 'bg-deny/10 text-deny-fg border-deny/30' },
+  pass: { label: 'Pass', className: 'bg-pass/10 text-pass-fg border-pass/30' },
 };
 
 function getScopeLabel(data: PolicyNodeData): string {
@@ -45,21 +45,21 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
         type="target"
         position={Position.Left}
         id="left"
-        className="!w-3 !h-3 !bg-indigo-400 !border-2 !border-indigo-600"
+        className="!w-3 !h-3 !bg-accent-fg !border-2 !border-accent-strong"
       />
 
-      <div className="rounded-xl border-2 border-indigo-500/60 bg-slate-800/90 shadow-lg shadow-indigo-500/10 backdrop-blur-sm overflow-hidden">
+      <div className="rounded-xl border-2 border-accent/60 bg-surface/90 shadow-lg shadow-accent/10 backdrop-blur-sm overflow-hidden">
         {/* Header */}
-        <div className="bg-indigo-500/20 px-4 py-2 border-b border-indigo-500/30">
+        <div className="bg-accent/20 px-4 py-2 border-b border-accent/30">
           <div className="flex items-center gap-2">
             <span className={`text-[0.625rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
               isClusterScoped
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                ? 'bg-log/20 text-log-fg-strong border border-log/30'
+                : 'bg-accent/20 text-accent-fg-strong border border-accent/30'
             }`}>
               {scopeLabel}
             </span>
-            <span className="text-[0.625rem] text-slate-400 font-mono">
+            <span className="text-[0.625rem] text-fg-muted font-mono">
               {getMetaText(data)}
             </span>
           </div>
@@ -69,8 +69,8 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
         <div className="px-4 py-3 space-y-2">
           {/* Policy Name */}
           <div>
-            <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Policy</div>
-            <div className="text-sm font-semibold text-slate-100 break-all leading-tight mt-0.5">
+            <div className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Policy</div>
+            <div className="text-sm font-semibold text-fg-strong break-all leading-tight mt-0.5">
               {data.name}
             </div>
           </div>
@@ -78,16 +78,16 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
           {/* Namespace */}
           {data.namespace && (
             <div>
-              <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Namespace</div>
-              <div className="text-xs font-mono text-cyan-300 mt-0.5">{data.namespace}</div>
+              <div className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Namespace</div>
+              <div className="text-xs font-mono text-tone-cyan-fg-strong mt-0.5">{data.namespace}</div>
             </div>
           )}
 
           {/* Namespace Selector (for GNP) */}
           {data.namespaceSelector && (
             <div>
-              <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Namespace Selector</div>
-              <div className="text-[0.6875rem] font-mono text-amber-300 mt-0.5 break-all leading-snug bg-slate-900/50 rounded px-2 py-1">
+              <div className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Namespace Selector</div>
+              <div className="text-[0.6875rem] font-mono text-log-fg-strong mt-0.5 break-all leading-snug bg-canvas/50 rounded px-2 py-1">
                 {data.namespaceSelector.length > 80
                   ? data.namespaceSelector.substring(0, 80) + '...'
                   : data.namespaceSelector}
@@ -97,8 +97,8 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
 
           {/* Selector */}
           <div>
-            <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Selector</div>
-            <div className="text-[0.6875rem] font-mono text-emerald-300 mt-0.5 break-all leading-snug bg-slate-900/50 rounded px-2 py-1">
+            <div className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Selector</div>
+            <div className="text-[0.6875rem] font-mono text-success-fg-strong mt-0.5 break-all leading-snug bg-canvas/50 rounded px-2 py-1">
               {data.selector}
             </div>
           </div>
@@ -106,8 +106,8 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
           {/* Service Account Selector */}
           {data.serviceAccountSelector && (
             <div>
-              <div className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Service Account Selector</div>
-              <div className="text-[0.6875rem] font-mono text-cyan-300 mt-0.5 break-all leading-snug bg-slate-900/50 rounded px-2 py-1">
+              <div className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Service Account Selector</div>
+              <div className="text-[0.6875rem] font-mono text-tone-cyan-fg-strong mt-0.5 break-all leading-snug bg-canvas/50 rounded px-2 py-1">
                 {data.serviceAccountSelector.length > 80
                   ? data.serviceAccountSelector.substring(0, 80) + '...'
                   : data.serviceAccountSelector}
@@ -119,7 +119,7 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
           {(data.preDNAT || data.applyOnForward || data.doNotTrack) && (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {data.preDNAT && (
-                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-violet-500/10 text-violet-300 border border-violet-500/30">
+                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-tone-violet/10 text-tone-violet-fg-strong border border-tone-violet/30">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
@@ -127,7 +127,7 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
                 </div>
               )}
               {data.applyOnForward && (
-                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-teal-500/10 text-teal-300 border border-teal-500/30">
+                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-tone-teal/10 text-tone-teal-fg-strong border border-tone-teal/30">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                   </svg>
@@ -135,7 +135,7 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
                 </div>
               )}
               {data.doNotTrack && (
-                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30">
+                <div className="flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wider px-2 py-1 rounded-lg bg-tone-rose/10 text-tone-rose-fg-strong border border-tone-rose/30">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                   </svg>
@@ -157,7 +157,7 @@ function PolicyNodeComponent({ data }: PolicyNodeComponentProps) {
         type="source"
         position={Position.Right}
         id="right"
-        className="!w-3 !h-3 !bg-indigo-400 !border-2 !border-indigo-600"
+        className="!w-3 !h-3 !bg-accent-fg !border-2 !border-accent-strong"
       />
     </div>
   );

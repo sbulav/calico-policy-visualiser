@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A Settings menu in the header with a theme picker: Midnight (the original look), Light, Ember, Dracula, Nord and Catppuccin. The choice is saved in the browser and applied before the page paints; with nothing saved the theme follows the OS light/dark preference.
+
+### Changed
+
+- Components colour themselves through semantic theme tokens instead of fixed Tailwind palette classes, and a test rejects raw palette classes and hex colours in components.
+
 ## [0.11.0] - 2026-12-07
 
 ### Added

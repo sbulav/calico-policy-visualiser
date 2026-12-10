@@ -4,6 +4,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 
 import YamlViewer from '../Editor/YamlViewer';
 import PolicyFlow from '../Visualization/PolicyFlow';
+import SettingsMenu from './SettingsMenu';
 import PolicyExplanation from '../Explanation/PolicyExplanation';
 import { usePolicyState, usePolicyDispatch } from '../../context/usePolicyContext';
 import { parseYaml } from '../../lib/parser/yamlParser';
@@ -307,20 +308,20 @@ export default function AppLayout() {
 
   const separatorClass = (axis: 'x' | 'y', active: boolean) => `${
     axis === 'x' ? 'hidden md:block w-1 cursor-col-resize' : 'h-1 cursor-row-resize'
-  } shrink-0 touch-none transition-colors hover:bg-indigo-500/50 focus-visible:outline-none focus-visible:bg-indigo-400 ${
-    active ? 'bg-indigo-500/50' : 'bg-transparent'
+  } shrink-0 touch-none transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:bg-accent-fg ${
+    active ? 'bg-accent/50' : 'bg-transparent'
   }`;
 
   return (
-    <div className="h-dvh flex flex-col bg-slate-900">
+    <div className="h-dvh flex flex-col bg-canvas">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-slate-700 bg-slate-800/80 backdrop-blur-sm shrink-0">
+      <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-line bg-surface/80 backdrop-blur-sm shrink-0">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 mr-1">
-            <svg className="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-6 h-6 text-accent-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
             </svg>
-            <h1 className="text-sm font-bold text-slate-100">Calico Network Policy Visualiser <span className="text-xs font-normal text-slate-300">v{__APP_VERSION__}</span></h1>
+            <h1 className="text-sm font-bold text-fg-strong">Calico Network Policy Visualiser <span className="text-xs font-normal text-fg-soft">v{__APP_VERSION__}</span></h1>
           </div>
 
           {/* Examples button */}
@@ -328,7 +329,7 @@ export default function AppLayout() {
             type="button"
             onClick={() => setExamplesOpen(true)}
             aria-haspopup="dialog"
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-accent/20 text-accent-fg-strong hover:bg-accent/30 border border-accent/30 transition-colors cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -344,8 +345,8 @@ export default function AppLayout() {
             aria-controls="access-tester-panel"
             className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
               testerOpen
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/30'
+                ? 'bg-success/20 text-success-fg-strong border-success/40'
+                : 'bg-accent/20 text-accent-fg-strong border-accent/30 hover:bg-accent/30'
             }`}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -369,7 +370,7 @@ export default function AppLayout() {
             type="button"
             onClick={() => setUrlModal({ initialUrl: '', fromDeepLink: false })}
             aria-haspopup="dialog"
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-accent/20 text-accent-fg-strong hover:bg-accent/30 border border-accent/30 transition-colors cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 010 5.656m-1.414-1.414a2 2 0 010-2.828m3.536-3.536a6 6 0 010 8.485m-7.071-7.071a6 6 0 000 8.485M10.172 13.828a4 4 0 010-5.656" />
@@ -379,13 +380,14 @@ export default function AppLayout() {
           <button
             type="button"
             onClick={handleFileImport}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-500/30 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-accent/20 text-accent-fg-strong hover:bg-accent/30 border border-accent/30 transition-colors cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
             </svg>
             Import YAML
           </button>
+          <SettingsMenu />
         </div>
       </header>
 
@@ -400,7 +402,7 @@ export default function AppLayout() {
         {/* Left panel - YAML Viewer */}
         <div
           id="yaml-editor-panel"
-          className="h-[35%] md:h-auto md:w-(--left-panel-width) md:min-w-[250px] border-b md:border-b-0 md:border-r border-slate-700 shrink-0 md:shrink overflow-hidden"
+          className="h-[35%] md:h-auto md:w-(--left-panel-width) md:min-w-[250px] border-b md:border-b-0 md:border-r border-line shrink-0 md:shrink overflow-hidden"
         >
           <YamlViewer onYamlChange={handleYamlChange} />
         </div>
@@ -432,9 +434,9 @@ export default function AppLayout() {
             />
             <div
               id="access-tester-panel"
-              className="h-[45%] md:h-auto md:w-(--right-panel-width) md:min-w-[260px] border-t md:border-t-0 md:border-l border-slate-700 shrink-0 md:shrink overflow-hidden"
+              className="h-[45%] md:h-auto md:w-(--right-panel-width) md:min-w-[260px] border-t md:border-t-0 md:border-l border-line shrink-0 md:shrink overflow-hidden"
             >
-              <Suspense fallback={<div className="p-4 text-xs text-slate-400">Loading access tester…</div>}>
+              <Suspense fallback={<div className="p-4 text-xs text-fg-muted">Loading access tester…</div>}>
                 <AccessTesterPanel onClose={handleTesterClose} />
               </Suspense>
             </div>
@@ -446,7 +448,7 @@ export default function AppLayout() {
       {state.policy && (
         <section
           aria-labelledby="explanation-heading"
-          className="border-t border-slate-700 shrink-0"
+          className="border-t border-line shrink-0"
           style={{ height: explanationCollapsed ? 32 : explanationHeight }}
         >
           {/* Resize handle */}
@@ -458,15 +460,15 @@ export default function AppLayout() {
               className={separatorClass('y', isResizingExplanation)}
             />
           )}
-          <div className="flex items-center justify-between px-3 h-8 border-b border-slate-700/50 bg-slate-800/50">
-            <h2 id="explanation-heading" className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold">Explanation</h2>
+          <div className="flex items-center justify-between px-3 h-8 border-b border-line/50 bg-surface/50">
+            <h2 id="explanation-heading" className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold">Explanation</h2>
             <button
               type="button"
               onClick={() => setExplanationCollapsed(!explanationCollapsed)}
               aria-expanded={!explanationCollapsed}
               aria-controls="explanation-body"
               aria-label={explanationCollapsed ? 'Expand explanation' : 'Collapse explanation'}
-              className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-indigo-400"
+              className="text-fg-muted hover:text-fg transition-colors cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-accent-fg"
             >
               <svg
                 className={`w-4 h-4 transition-transform ${explanationCollapsed ? 'rotate-180' : ''}`}

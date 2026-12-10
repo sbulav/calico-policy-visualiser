@@ -25,7 +25,7 @@ function PolicyEdgeComponent({
     targetPosition,
   });
 
-  const strokeColor = style?.stroke as string || '#64748b';
+  const strokeColor = style?.stroke as string || 'var(--theme-neutral)';
 
   // Build label text from rules (skip for outsideCluster — shown per-CIDR card instead)
   let labelText = '';
@@ -70,9 +70,10 @@ function PolicyEdgeComponent({
               position: 'absolute',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: 'all',
-              backgroundColor: `${strokeColor}15`,
-              borderColor: `${strokeColor}40`,
-              color: strokeColor,
+              // The stroke is a CSS colour (often a var()), so tints use color-mix.
+              backgroundColor: `color-mix(in srgb, ${strokeColor} 8%, transparent)`,
+              borderColor: `color-mix(in srgb, ${strokeColor} 25%, transparent)`,
+              color: `color-mix(in srgb, ${strokeColor} var(--theme-edge-label-strength), var(--theme-fg-strong))`,
             }}
           >
             {labelText}

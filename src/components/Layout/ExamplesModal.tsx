@@ -38,19 +38,19 @@ export default function ExamplesModal({ onClose, onSelect }: ExamplesModalProps)
     <dialog
       {...dialogProps}
       aria-labelledby={titleId}
-      className="fixed inset-0 m-auto w-[56rem] max-w-[90vw] max-h-[80dvh] rounded-xl border border-slate-600/80 bg-slate-800 text-slate-100 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm p-0 overflow-hidden"
+      className="fixed inset-0 m-auto w-[56rem] max-w-[90vw] max-h-[80dvh] rounded-xl border border-line-strong/80 bg-surface text-fg-strong shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm p-0 overflow-hidden"
     >
       {/* Fills the dialog box so only backdrop clicks target the dialog itself */}
       <div className="flex flex-col max-h-[80dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700/80 bg-slate-800/95 shrink-0">
-          <h2 id={titleId} className="text-base font-bold text-slate-100 tracking-tight">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line/80 bg-surface/95 shrink-0">
+          <h2 id={titleId} className="text-base font-bold text-fg-strong tracking-tight">
             Policy Examples
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-100 transition-colors cursor-pointer p-1 rounded-lg hover:bg-slate-700/50"
+            className="text-fg-muted hover:text-fg-strong transition-colors cursor-pointer p-1 rounded-lg hover:bg-raised/50"
             aria-label="Close"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -64,7 +64,7 @@ export default function ExamplesModal({ onClose, onSelect }: ExamplesModalProps)
           {grouped.map(({ category, icon, policies }) => (
             <div key={category} className="mb-6 last:mb-2">
               {/* Category header */}
-              <h3 className="text-sm font-semibold text-indigo-300 mb-2 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-accent-fg-strong mb-2 flex items-center gap-2">
                 <span>{icon}</span>
                 <span>{category}</span>
               </h3>
@@ -72,11 +72,11 @@ export default function ExamplesModal({ onClose, onSelect }: ExamplesModalProps)
               {/* Policy table */}
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-700/60">
-                    <th className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold pb-1.5 pr-4 w-[38%]">
+                  <tr className="border-b border-line/60">
+                    <th className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold pb-1.5 pr-4 w-[38%]">
                       Policy name
                     </th>
-                    <th className="text-[0.625rem] uppercase tracking-wider text-slate-400 font-semibold pb-1.5">
+                    <th className="text-[0.625rem] uppercase tracking-wider text-fg-muted font-semibold pb-1.5">
                       Description
                     </th>
                   </tr>
@@ -86,7 +86,7 @@ export default function ExamplesModal({ onClose, onSelect }: ExamplesModalProps)
                     <tr
                       key={policy.id}
                       onClick={() => onSelect(policy)}
-                      className="border-b border-slate-700/30 hover:bg-slate-700/40 cursor-pointer transition-colors group"
+                      className="border-b border-line/30 hover:bg-raised/40 cursor-pointer transition-colors group"
                     >
                       <td className="py-2 pr-4">
                         {/* The button makes each example reachable by keyboard; the row stays clickable for the mouse. */}
@@ -96,14 +96,14 @@ export default function ExamplesModal({ onClose, onSelect }: ExamplesModalProps)
                             e.stopPropagation();
                             onSelect(policy);
                           }}
-                          className="text-left cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                          className="text-left cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-fg"
                         >
-                          <code className="text-xs text-emerald-400 group-hover:text-emerald-300 font-mono">
+                          <code className="text-xs text-success-fg group-hover:text-success-fg-strong font-mono">
                             {policy.name}
                           </code>
                         </button>
                       </td>
-                      <td className="py-2 text-xs text-slate-400 group-hover:text-slate-300">
+                      <td className="py-2 text-xs text-fg-muted group-hover:text-fg-soft">
                         {policy.description}
                       </td>
                     </tr>

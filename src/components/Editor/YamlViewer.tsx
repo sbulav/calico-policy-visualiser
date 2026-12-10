@@ -8,32 +8,34 @@ import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
 
 import { usePolicyState } from '../../context/usePolicyContext';
 
-const darkTheme = createTheme({
+// Colours come from the theme tokens in src/index.css, so the editor follows
+// the active theme without re-creating the CodeMirror extension.
+const themeTheme = createTheme({
   theme: 'dark',
   settings: {
-    background: '#0f172a',
-    foreground: '#e2e8f0',
-    caret: '#6366f1',
-    selection: '#6366f140',
-    selectionMatch: '#6366f120',
-    gutterBackground: '#1e293b',
-    gutterForeground: '#94a3b8',
-    gutterActiveForeground: '#e2e8f0',
-    gutterBorder: '#334155',
-    lineHighlight: '#1e293b50',
+    background: 'var(--theme-canvas)',
+    foreground: 'var(--theme-fg)',
+    caret: 'var(--theme-editor-accent)',
+    selection: 'color-mix(in srgb, var(--theme-editor-accent) 25%, transparent)',
+    selectionMatch: 'color-mix(in srgb, var(--theme-editor-accent) 12.5%, transparent)',
+    gutterBackground: 'var(--theme-surface)',
+    gutterForeground: 'var(--theme-fg-muted)',
+    gutterActiveForeground: 'var(--theme-fg)',
+    gutterBorder: 'var(--theme-line)',
+    lineHighlight: 'color-mix(in srgb, var(--theme-surface) 31%, transparent)',
   },
   styles: [
-    { tag: t.keyword, color: '#c084fc' },
-    { tag: t.string, color: '#86efac' },
-    { tag: t.number, color: '#fbbf24' },
-    { tag: t.bool, color: '#f472b6' },
-    { tag: t.null, color: '#94a3b8' },
-    { tag: t.propertyName, color: '#67e8f9' },
-    { tag: t.comment, color: '#94a3b8', fontStyle: 'italic' },
-    { tag: t.operator, color: '#94a3b8' },
-    { tag: t.punctuation, color: '#94a3b8' },
-    { tag: t.meta, color: '#818cf8' },
-    { tag: t.atom, color: '#f472b6' },
+    { tag: t.keyword, color: 'var(--theme-syntax-keyword)' },
+    { tag: t.string, color: 'var(--theme-syntax-string)' },
+    { tag: t.number, color: 'var(--theme-syntax-number)' },
+    { tag: t.bool, color: 'var(--theme-syntax-atom)' },
+    { tag: t.null, color: 'var(--theme-fg-muted)' },
+    { tag: t.propertyName, color: 'var(--theme-syntax-property)' },
+    { tag: t.comment, color: 'var(--theme-fg-muted)', fontStyle: 'italic' },
+    { tag: t.operator, color: 'var(--theme-fg-muted)' },
+    { tag: t.punctuation, color: 'var(--theme-fg-muted)' },
+    { tag: t.meta, color: 'var(--theme-syntax-meta)' },
+    { tag: t.atom, color: 'var(--theme-syntax-atom)' },
   ],
 });
 
@@ -129,13 +131,13 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-slate-700 bg-slate-800/50">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-line bg-surface/50">
         <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg className="w-4 h-4 text-success-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
           </svg>
-          <h2 className="text-xs font-semibold text-slate-300">YAML</h2>
-          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 font-mono">editable</span>
+          <h2 className="text-xs font-semibold text-fg-soft">YAML</h2>
+          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-raised text-fg-muted font-mono">editable</span>
         </div>
       </div>
 
@@ -145,7 +147,7 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
           value={state.yamlContent}
           height="100%"
           extensions={extensions}
-          theme={darkTheme}
+          theme={themeTheme}
           placeholder={PLACEHOLDER}
           onChange={handleChange}
           onCreateEditor={handleCreateEditor}
@@ -159,14 +161,14 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
       </div>
 
       {state.parseWarnings.length > 0 && (
-        <div className="px-3 py-2 bg-amber-500/10 border-t border-amber-500/30">
+        <div className="px-3 py-2 bg-log/10 border-t border-log/30">
           <div className="flex items-start gap-2">
-            <svg className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-4 h-4 text-log-fg shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86l-8.6 14.86A1 1 0 002.56 20h18.88a1 1 0 00.87-1.28l-8.6-14.86a1 1 0 00-1.72 0z" />
             </svg>
             <div className="space-y-0.5">
               {state.parseWarnings.map((warning, i) => (
-                <div key={i} className="text-xs text-amber-300">{warning}</div>
+                <div key={i} className="text-xs text-log-fg-strong">{warning}</div>
               ))}
             </div>
           </div>
@@ -174,12 +176,12 @@ export default function YamlViewer({ onYamlChange }: YamlViewerProps) {
       )}
 
       {state.parseError && (
-        <div className="px-3 py-2 bg-red-500/10 border-t border-red-500/30">
+        <div className="px-3 py-2 bg-deny/10 border-t border-deny/30">
           <div className="flex items-center gap-2">
-            <svg className="w-4 h-4 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-4 h-4 text-deny-fg shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span className="text-xs text-red-300">{state.parseError}</span>
+            <span className="text-xs text-deny-fg-strong">{state.parseError}</span>
           </div>
         </div>
       )}

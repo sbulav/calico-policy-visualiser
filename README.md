@@ -70,7 +70,7 @@ make dev   # http://localhost:5173
 
 ### Without Nix
 
-Node.js 22 or later.
+Node.js 22.13 or later.
 
 ```sh
 npm install
@@ -135,6 +135,41 @@ const param = `lz:${compressToEncodedURIComponent(yaml)}`;
 const url = `https://sbulav.github.io/calico-visualiser/?policy=${param}`;
 ```
 
+## Optional deployment profiles
+
+Distributors can add branding, navigation and theme preferences while building the same release as the standalone app. Schema 1 is unreleased, targeted for `v0.14.0`. Pin the first tag listing deployment profiles in the [changelog](CHANGELOG.md) once published. The stock Docker image always uses the standalone profile.
+
+Try the [Ocean example](examples/ocean) from the repository root with Node.js 22.13 or later.
+
+```sh
+npm ci
+DEPLOYMENT_PROFILE=examples/ocean npm run build
+npm run preview
+```
+
+Open Settings to see Ocean alongside the six built-in themes. The example uses session storage to simulate a distributor preference. To develop with the same profile, run `DEPLOYMENT_PROFILE=examples/ocean npm run dev`. Restart after changing profile files. Run `npm run build` with the variable unset to restore the standalone output.
+
+### Schema 1
+
+Set `DEPLOYMENT_PROFILE` to a trusted local directory. Its only required file is `profile.json`. A minimal profile contains `{"schemaVersion":1}`. See the [complete manifest](examples/ocean/profile.json) for all fields.
+
+| Optional field | Meaning |
+| --- | --- |
+| `title` | Plain text for both the browser tab and the header. |
+| `logo`, `favicon` | Paths relative to the profile directory. Supported formats are SVG, PNG, ICO, JPEG and WebP. |
+| `extraThemes` | Array of objects with a unique lowercase `id` (letters, digits and hyphens, starting with a letter), a display `label` and a `scheme` of `dark` or `light`. Supply the corresponding CSS for each ID. |
+| `defaults` | Optional `dark` and `light` IDs matching their respective schemes. Defaults are `midnight` and `light`. |
+
+### Optional files
+
+Bundle dependencies into each file before building. Adapters run with the app's privileges and can see policy content. Review them as application code. Keep secrets out of the directory and use self-contained files compatible with the same-origin CSP and Trusted Types.
+
+- [header.js](examples/ocean/header.js) exports `mountHeader(element)`. Render navigation inside the supplied element before the brand. Return a function that removes listeners and releases resources. React can mount, clean up and mount again in development. Use DOM methods and respect keyboard focus and reduced motion.
+- [preferences.js](examples/ocean/preferences.js) exports synchronous `readTheme()` and `writeTheme(id)`. Return a supported ID or `null` from the reader. The reader runs before paint, so keep the module small and free of startup side effects, network calls and UI imports. The first valid value wins, in order of adapter, local storage (`calico-visualiser:theme`), then the OS scheme default. Only selecting a theme writes to both stores. Either store can fail independently.
+- [theme.css](examples/ocean/theme.css) loads after the base styles. Define the semantic variables from [src/index.css](src/index.css) on `:root[data-theme="your-id"]`, including editor, graph and focus colours. Use `[data-app-header]`, `[data-deployment-header]`, `[data-app-brand]` and `[data-app-actions]` to style the header, navigation slot, brand and action group.
+
+The build stages only the selected inputs in `src/generated/profile/` and replaces that directory on each run. Keep source profiles elsewhere. An invalid profile stops the build. Deploy only the completed `dist/` directory, including the hashed theme startup script.
+
 ## Development
 
 ### Container Publishing
@@ -164,8 +199,9 @@ Set repository variables `NODE_IMAGE` and `NGINX_IMAGE` if CI should build from 
 
 ```
 e2e/              Playwright browser tests
-vite-plugins/     Build-time Vite plugins (the Content-Security-Policy meta tag)
+vite-plugins/     Deployment preparation, document head and Content-Security-Policy
 src/
+  deployment/     Profile schema and theme startup script
   main.tsx        Entry point
   App.tsx         Root (PolicyProvider + layout)
   index.css       Tailwind v4, CSS variables, overrides

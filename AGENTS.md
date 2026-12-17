@@ -16,6 +16,7 @@ explanations. No backend, no API calls, no routing — everything runs in the br
 /vite-plugins/              Build-time Vite plugins (csp.ts: the Content-Security-Policy meta tag)
 /e2e/                       Playwright browser tests (run against the production build)
 /src/
+  deployment/               Profile schema and theme startup script
   main.tsx                  Entry point
   App.tsx                   Root component (wraps PolicyProvider)
   index.css                 Global styles, Tailwind import, CSS variables
@@ -50,6 +51,11 @@ All commands run from the repo root:
 | `npm run test:watch` | Run Vitest in watch mode                     |
 | `npm run test:e2e` | Playwright browser tests (build first)         |
 | `npx tsc --noEmit`| Type-check only (no build output)               |
+
+The npm dev, build and Vitest scripts prepare `src/generated/profile/` first.
+Run `npm run profile` before invoking tools directly in a clean checkout.
+Set `DEPLOYMENT_PROFILE=examples/ocean` for both build and browser tests to
+exercise the example. Unset it for standalone. Never commit generated files.
 
 A `Makefile` is provided for convenience: `make dev`, `make test`, `make build`, etc.
 Run a single test with: `npx vitest run src/path/to/file.test.ts`
@@ -105,7 +111,7 @@ The accessibility spec runs axe in both the dark (Midnight) and light themes.
 The production build carries an enforced CSP meta tag, written by `vite-plugins/csp.ts`
 (build only: the dev server's React Refresh preamble is an inline script). It includes Trusted Types.
 
-- No inline scripts and no inline event handlers; scripts are same-origin files (see `public/theme-init.js`).
+- No inline scripts and no inline event handlers; scripts are same-origin files (see `src/deployment/init.ts`).
 - No `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `dangerouslySetInnerHTML`; build DOM with React.
 - New external hosts (fetch, images, fonts, scripts) need an edit to the policy in `vite-plugins/csp.ts`
   and its test. `connect-src` already allows any `https:`/`http:` URL for policy URL loading.
@@ -189,9 +195,12 @@ No path aliases — use relative paths only.
   highlight, the focus outline) read dedicated vars (`--theme-edge-*`, `--theme-editor-accent`,
   `--theme-rule-highlight`, `--theme-focus`). Midnight pins them to the old hex values; other
   themes default them to the base hues
-- `public/theme-init.js` sets `data-theme` before first paint (a same-origin file, for the CSP)
-- Adding a theme: a block in `index.css`, plus its name in `THEMES` in `src/lib/theme.ts` and
-  `public/theme-init.js` (a test fails if the two lists drift) and a label in `SettingsMenu.tsx`
+- `src/deployment/init.ts` runs before paint as a hashed same-origin script.
+  The resolver tries the optional adapter, local storage, then the OS default.
+  Only explicit changes write preferences.
+- Adding a built-in theme requires a block in `src/index.css` and an entry in
+  `src/deployment/profile.ts`. Settings and the startup script use the same
+  registry. Distributor themes and header code belong in a build profile.
 - Inline `style={}` only for dynamic values (widths, computed colors)
 - React Flow overrides use `!important` in global CSS and `!` prefix in Tailwind
 

@@ -54,6 +54,7 @@ export function parseProfile(input: unknown) {
   }
 
   return {
+    hasExtraThemes: extra.length > 0,
     themes,
     defaults,
     title: profile.title === undefined ? 'Calico Network Policy Visualiser' : text(profile.title, 'title'),

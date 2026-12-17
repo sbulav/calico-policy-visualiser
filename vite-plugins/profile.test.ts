@@ -72,3 +72,25 @@ it.each([
   writeFileSync(join(input, file), contents);
   expect(() => stageProfile(input, folder())).toThrow(field);
 });
+
+it('protects profile source inside the generated output', () => {
+  const output = folder();
+  const input = mkdtempSync(join(output, 'input-'));
+  const manifest = join(input, 'profile.json');
+  writeFileSync(manifest, '{"schemaVersion":1}');
+  const alias = join(folder(), 'alias');
+  symlinkSync(input, alias, 'dir');
+  expect(() => stageProfile(alias, output)).toThrow(/generated/);
+  expect(existsSync(manifest)).toBe(true);
+});
+
+it('requires a stylesheet for an extra theme', () => {
+  const input = folder();
+  writeFileSync(join(input, 'profile.json'), JSON.stringify({
+    schemaVersion: 1,
+    extraThemes: [{ id: 'outside', label: 'Outside', scheme: 'dark' }],
+  }));
+  expect(() => stageProfile(input, folder())).toThrow('theme.css');
+  writeFileSync(join(input, 'theme.css'), '/* empty */');
+  expect(() => stageProfile(input, folder())).toThrow('theme.css');
+});

@@ -84,7 +84,25 @@ test('keeps the editor and theme picker usable when both stores throw', async ({
 
 test('development Strict Mode cleans up the header before remounting', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  test.skip(!ocean, 'Only the example supplies a header');
+  // Replace only the distributor adapter. A leaked listener survives even if
+  // the host clears all children on unmount.
+  if (ocean) {
+    await page.route('**/generated/profile/header.js*', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        export default {
+          mountHeader(element) {
+            const button = document.createElement('button');
+            button.textContent = 'Check listeners';
+            element.append(button);
+            const record = () => document.title += '!';
+            document.addEventListener('click', record);
+            return () => document.removeEventListener('click', record);
+          }
+        };
+      `,
+    }));
+  }
   const { createServer } = await import('vite');
   const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
   try {
@@ -92,9 +110,14 @@ test('development Strict Mode cleans up the header before remounting', async ({ 
     const [url] = server.resolvedUrls?.local ?? [];
     if (!url) throw new Error('No local development server');
     await page.goto(url);
-    const link = page.getByRole('link', { name: 'Example portal' });
-    await expect(link).toHaveCount(1);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'ocean');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', ocean ? 'ocean' : 'midnight');
+    await expect(page.locator('header h1')).toBeVisible();
+    if (ocean) {
+      await page.getByRole('button', { name: 'Check listeners' }).click();
+      await expect(page).toHaveTitle('Example Policy Viewer!');
+    } else {
+      await expect(page.locator('[data-deployment-header]')).toHaveCount(0);
+    }
   } finally {
     await server.close();
   }

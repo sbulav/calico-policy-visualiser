@@ -8,16 +8,12 @@
   "type": "module",
   "scripts": {
     "profile": "node --experimental-strip-types vite-plugins/prepare.ts",
-    "predev": "npm run profile",
-    "prebuild": "npm run profile",
-    "pretest": "npm run profile",
-    "pretest:watch": "npm run profile",
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "npm run profile && vite",
+    "build": "npm run profile && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "npm run profile && vitest run",
+    "test:watch": "npm run profile && vitest",
     "test:e2e": "playwright test"
   },
   "dependencies": {

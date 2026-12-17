@@ -157,7 +157,7 @@ Set `DEPLOYMENT_PROFILE` to a trusted local directory. Its only required file is
 | --- | --- |
 | `title` | Plain text for both the browser tab and the header. |
 | `logo`, `favicon` | Paths relative to the profile directory. Supported formats are SVG, PNG, ICO, JPEG and WebP. |
-| `extraThemes` | Array of objects with a unique lowercase `id` (letters, digits and hyphens, starting with a letter), a display `label` and a `scheme` of `dark` or `light`. Supply the corresponding CSS for each ID. |
+| `extraThemes` | Array of objects with a unique lowercase `id` (letters, digits and hyphens, starting with a letter), a display `label` and a `scheme` of `dark` or `light`. Requires a non-empty `theme.css` with the corresponding palette for each ID. |
 | `defaults` | Optional `dark` and `light` IDs matching their respective schemes. Defaults are `midnight` and `light`. |
 
 ### Optional files

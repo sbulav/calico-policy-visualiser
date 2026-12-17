@@ -38,8 +38,8 @@ jobs:
 
       - name: Rebuild standalone and verify isolation
         run: |
-          npm run build
-          if grep -rEl 'Example Policy Viewer|Example portal|example:theme|example.org/|data-theme=.ocean' dist; then
+          npm --ignore-scripts run build
+          if grep -rEl 'Example Policy Viewer|Example portal|example:theme|https://example[.]org/|data-theme=.ocean' dist; then
             echo "Example deployment data leaked into the standalone build"
             exit 1
           fi

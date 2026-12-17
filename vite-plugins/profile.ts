@@ -1,16 +1,20 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { buildSync, transformSync } from 'esbuild';
 
 import { parseProfile } from '../src/deployment/profile.ts';
 
+function inside(root: string, file: string) {
+  const path = relative(root, file);
+  return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
+}
+
 function localFile(root: string, name: string, field: string) {
   const file = resolve(root, name);
   const target = existsSync(file) ? realpathSync(file) : file;
-  const path = relative(root, target);
-  if (isAbsolute(name) || /^[a-z]+:/i.test(name) || path.startsWith('..') || isAbsolute(path)) {
+  if (isAbsolute(name) || /^[a-z]+:/i.test(name) || !inside(root, target)) {
     throw new Error(field + ' must be inside the profile directory: ' + name);
   }
   return target;
@@ -25,6 +29,7 @@ function bundle(name: string, source: string) {
     write: false,
     metafile: true,
     format: 'esm',
+    minifyWhitespace: css,
   });
   const [file] = Object.values(result.metafile.outputs);
   if (file.imports.length || Object.keys(result.metafile.inputs).length !== 1) {
@@ -49,10 +54,13 @@ function bundle(name: string, source: string) {
 // Only the selected assets and adapters enter the build. Never copy a distributor's
 // whole directory (which may contain unrelated files) into the published site.
 export function stageProfile(directory: string | undefined, output: string) {
+  const root = directory === undefined ? undefined : realpathSync(directory);
+  if (root && existsSync(output) && inside(realpathSync(output), root)) {
+    throw new Error('Keep DEPLOYMENT_PROFILE outside the generated profile directory');
+  }
   rmSync(output, { recursive: true, force: true });
   const assets = join(output, 'public');
   mkdirSync(assets, { recursive: true });
-  const root = directory === undefined ? undefined : realpathSync(directory);
   const manifest = root ? readFileSync(localFile(root, 'profile.json', 'profile.json'), 'utf8') : '{"schemaVersion":1}';
   let input: unknown;
   try {
@@ -82,6 +90,9 @@ export function stageProfile(directory: string | undefined, output: string) {
     const contents = present
       ? bundle(name, readFileSync(localFile(root, name, name), 'utf8'))
       : fallback;
+    if (name === 'theme.css' && profile.hasExtraThemes && !contents.trim()) {
+      throw new Error('extraThemes requires a non-empty theme.css');
+    }
     writeFileSync(join(output, name), contents);
   }
 

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-17
+
 ### Added
 
 - Optional build-time deployment profiles (schema 1) for branding, header navigation, additional themes and preference storage. See the [Ocean example](examples/ocean) and [build instructions](README.md#optional-deployment-profiles).

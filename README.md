@@ -137,7 +137,7 @@ const url = `https://sbulav.github.io/calico-visualiser/?policy=${param}`;
 
 ## Optional deployment profiles
 
-Distributors can add branding, navigation and theme preferences while building the same release as the standalone app. Schema 1 is unreleased, targeted for `v0.14.0`. Pin the first tag listing deployment profiles in the [changelog](CHANGELOG.md) once published. The stock Docker image always uses the standalone profile.
+Distributors can add branding, navigation and theme preferences while building the same release as the standalone app. Schema 1 is available starting with [v0.14.0](CHANGELOG.md#0140---2026-12-17). Pin a release tag and its commit when building a deployment. The stock Docker image always uses the standalone profile.
 
 Try the [Ocean example](examples/ocean) from the repository root with Node.js 22.13 or later.
 

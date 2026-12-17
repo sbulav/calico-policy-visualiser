@@ -44,3 +44,6 @@ coverage
 .env
 .env.local
 .env.*.local
+
+# Local deployment build inputs
+src/generated/

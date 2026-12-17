@@ -1,0 +1,45 @@
+:root[data-theme="ocean"] {
+  color-scheme: dark;
+  --theme-tint: #fff;
+
+  --theme-canvas: #071e30;
+  --theme-surface: #0c2b40;
+  --theme-raised: #15445d;
+  --theme-raised-strong: #346880;
+  --theme-neutral: #6272a4;
+  --theme-line: #15445d;
+  --theme-line-strong: #346880;
+  --theme-grid: #123a50;
+  --theme-fg-strong: #f8f8f2;
+  --theme-fg: #f8f8f2;
+  --theme-fg-soft: #e2e2dc;
+  --theme-fg-muted: #a0bbcf;
+  --theme-on-accent: #071e30;
+
+  --theme-accent: #67d4ff;
+  --theme-accent-strong: #bae6fd;
+  --theme-allow: #50fa7b;
+  --theme-deny: #ff5555;
+  --theme-log: #f1fa8c;
+  --theme-pass: #82aaff;
+  --theme-success: #50fa7b;
+  --theme-tone-orange: #ffb86c;
+  --theme-tone-cyan: #8be9fd;
+  --theme-tone-purple: #67d4ff;
+  --theme-tone-violet: #a78bfa;
+  --theme-tone-teal: #5af7d4;
+  --theme-tone-rose: #ff79c6;
+
+  --theme-syntax-keyword: #ff79c6;
+  --theme-syntax-string: #f1fa8c;
+  --theme-syntax-number: #67d4ff;
+  --theme-syntax-atom: #67d4ff;
+  --theme-syntax-property: #8be9fd;
+  --theme-syntax-meta: #50fa7b;
+}
+
+[data-deployment-header] a {
+  color: var(--theme-accent-fg);
+  font-size: 0.875rem;
+  text-decoration: underline;
+}

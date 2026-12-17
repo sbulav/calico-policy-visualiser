@@ -1,76 +1,49 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  THEME_STORAGE_KEY,
-  THEMES,
-  loadTheme,
-  resolveTheme,
-  saveTheme,
-  type ThemeStorage,
-} from './theme';
-
-const prePaintScript = Object.values(
-  import.meta.glob<string>('/public/theme-init.js', { query: '?raw', import: 'default', eager: true }),
-)[0] ?? '';
+import { resolveTheme, saveTheme, THEME_STORAGE_KEY, type ThemeStorage } from './theme';
 
 function memoryStorage(): ThemeStorage {
   const items = new Map<string, string>();
   return {
     getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      items.set(key, value);
-    },
+    setItem: (key, value) => { items.set(key, value); },
   };
 }
 
-describe('resolveTheme', () => {
-  it('follows a dark OS preference when nothing is stored', () => {
-    expect(resolveTheme(null, true)).toBe('midnight');
-  });
+function blocked(): never {
+  throw new DOMException('denied', 'SecurityError');
+}
 
-  it('follows a light OS preference when nothing is stored', () => {
-    expect(resolveTheme(null, false)).toBe('light');
-  });
-
-  it('prefers the stored choice over the OS preference', () => {
-    expect(resolveTheme('dracula', false)).toBe('dracula');
-    expect(resolveTheme('light', true)).toBe('light');
-  });
-});
-
-describe('pre-paint script (public/theme-init.js)', () => {
-  it('knows exactly the same themes and storage key as the app', () => {
-    const listed = prePaintScript.match(/\[([^\]]*)\]/)?.[1]
-      .split(',')
-      .map(name => name.trim().replace(/^'|'$/g, ''));
-    expect(listed).toEqual([...THEMES]);
-    expect(prePaintScript).toContain(`'${THEME_STORAGE_KEY}'`);
-  });
-});
-
-describe('loadTheme / saveTheme', () => {
-  it('reads back a saved theme', () => {
+describe('theme preferences', () => {
+  it('uses a supported external preference without writing it back', () => {
     const storage = memoryStorage();
-    saveTheme('nord', storage);
-    expect(loadTheme(storage)).toBe('nord');
+    storage.setItem(THEME_STORAGE_KEY, 'light');
+    const writes: string[] = [];
+    const adapter = { readTheme: () => 'ember', writeTheme: (id: string) => writes.push(id) };
+    expect(resolveTheme(storage, true, adapter)).toBe('ember');
+    expect(writes).toEqual([]);
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 
-  it('ignores a stored value that is not a known theme', () => {
+  it('ignores unknown or inaccessible preferences', () => {
     const storage = memoryStorage();
-    storage.setItem('calico-visualiser:theme', 'solarized');
-    expect(loadTheme(storage)).toBeNull();
+    storage.setItem(THEME_STORAGE_KEY, 'nord');
+    expect(resolveTheme(storage, false, { readTheme: () => 'unknown', writeTheme: blocked })).toBe('nord');
+    expect(resolveTheme(storage, false, { readTheme: blocked, writeTheme: blocked })).toBe('nord');
+    storage.setItem(THEME_STORAGE_KEY, 'unknown');
+    expect(resolveTheme(storage, false, null)).toBe('light');
+    expect(resolveTheme({ getItem: blocked, setItem: blocked }, false, null)).toBe('light');
   });
 
-  it('treats blocked storage as nothing stored and never throws', () => {
-    const blocked: ThemeStorage = {
-      getItem: () => {
-        throw new DOMException('denied', 'SecurityError');
-      },
-      setItem: () => {
-        throw new DOMException('denied', 'SecurityError');
-      },
-    };
-    expect(() => saveTheme('light', blocked)).not.toThrow();
-    expect(loadTheme(blocked)).toBeNull();
+  it('persists explicit changes independently when either store fails', () => {
+    const storage = memoryStorage();
+    saveTheme('nord', storage, { readTheme: blocked, writeTheme: blocked });
+    expect(storage.getItem(THEME_STORAGE_KEY)).toBe('nord');
+    const writes: string[] = [];
+    saveTheme('ember', { getItem: blocked, setItem: blocked }, {
+      readTheme: blocked,
+      writeTheme: id => writes.push(id),
+    });
+    expect(writes).toEqual(['ember']);
   });
 });

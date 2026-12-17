@@ -7,17 +7,7 @@ import {
   currentTheme,
   isThemeName,
   saveTheme,
-  type ThemeName,
 } from '../../lib/theme';
-
-const THEME_LABELS: Record<ThemeName, string> = {
-  midnight: 'Midnight',
-  light: 'Light',
-  ember: 'Ember',
-  dracula: 'Dracula',
-  nord: 'Nord',
-  catppuccin: 'Catppuccin',
-};
 
 // Header "Settings" button with a small popover. The popover is non-modal:
 // it closes on Escape (focus returns to the button if it was in the menu),
@@ -26,7 +16,7 @@ const THEME_LABELS: Record<ThemeName, string> = {
 // spans the viewport width there instead of hanging off its right edge.
 function SettingsMenu() {
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeName>(currentTheme);
+  const [theme, setTheme] = useState(currentTheme);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -97,8 +87,8 @@ function SettingsMenu() {
             onChange={handleThemeChange}
             className="w-full text-xs px-2 py-1.5 rounded-md bg-canvas text-fg border border-line-strong focus:outline-none focus:border-accent cursor-pointer"
           >
-            {THEMES.map(name => (
-              <option key={name} value={name}>{THEME_LABELS[name]}</option>
+            {THEMES.map(({ id, label }) => (
+              <option key={id} value={id}>{label}</option>
             ))}
           </select>
         </div>

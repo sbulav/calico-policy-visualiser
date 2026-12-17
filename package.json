@@ -1,18 +1,19 @@
 {
   "name": "calico-policy-visualiser",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Calico Network Policy Visualisator",
   "author": "Sergei Bulavintsev",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "profile": "node --experimental-strip-types vite-plugins/prepare.ts",
+    "dev": "npm run profile && vite",
+    "build": "npm run profile && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "npm run profile && vitest run",
+    "test:watch": "npm run profile && vitest",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -36,6 +37,7 @@
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "esbuild": "0.28.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",

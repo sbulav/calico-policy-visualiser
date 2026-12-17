@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4173;
+const PORT = process.env.DEPLOYMENT_PROFILE ? 4174 : 4173;
 
 // On NixOS the browsers come from nixpkgs (see flake.nix) and are linked against its libraries.
 // A host LD_LIBRARY_PATH can shadow them with incompatible builds, so the browser gets it empty.

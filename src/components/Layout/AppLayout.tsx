@@ -4,8 +4,10 @@ import { ReactFlowProvider } from '@xyflow/react';
 
 import YamlViewer from '../Editor/YamlViewer';
 import PolicyFlow from '../Visualization/PolicyFlow';
+import DeploymentHeader from './DeploymentHeader';
 import SettingsMenu from './SettingsMenu';
 import PolicyExplanation from '../Explanation/PolicyExplanation';
+import brand from '../../generated/profile/brand.json';
 import { usePolicyState, usePolicyDispatch } from '../../context/usePolicyContext';
 import { parseYaml } from '../../lib/parser/yamlParser';
 import {
@@ -331,13 +333,18 @@ export default function AppLayout() {
   return (
     <div className="h-dvh flex flex-col bg-canvas">
       {/* Header */}
-      <header className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-line bg-surface/80 backdrop-blur-sm shrink-0">
+      <header data-app-header="" className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-line bg-surface/80 backdrop-blur-sm shrink-0">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 mr-1">
-            <svg className="w-6 h-6 text-accent-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
-            </svg>
-            <h1 className="text-sm font-bold text-fg-strong">Calico Network Policy Visualiser <span className="text-xs font-normal text-fg-soft">v{__APP_VERSION__}</span></h1>
+          <DeploymentHeader />
+          <div data-app-brand="" className="flex items-center gap-2 mr-1">
+            {brand.logo ? (
+              <img src={brand.logo} alt="" className="w-6 h-6" />
+            ) : (
+              <svg className="w-6 h-6 text-accent-fg" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+              </svg>
+            )}
+            <h1 className="text-sm font-bold text-fg-strong">{brand.title} <span className="text-xs font-normal text-fg-soft">v{__APP_VERSION__}</span></h1>
           </div>
 
           {/* Examples button */}
@@ -372,7 +379,7 @@ export default function AppLayout() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-app-actions="" className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"

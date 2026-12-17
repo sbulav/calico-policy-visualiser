@@ -8,15 +8,15 @@
  * src/components/themeTokens.test.ts fails on raw palette classes or hex.
  *
  * Each theme sets raw `--theme-*` variables on <html data-theme="…">, which
- * public/theme-init.js applies before first paint. Hue tokens come in three
+ * src/deployment/init.ts applies before first paint. Hue tokens come in three
  * strengths: `<hue>` (fills, borders, edges), `<hue>-fg` (text) and
  * `<hue>-fg-strong` (emphasised text). Midnight spells all three out with
  * Tailwind's own values so the original look is unchanged; other themes set
  * the base hue and derive the text strengths by mixing toward `--theme-tint`
  * (white on dark themes, black on light), which keeps text readable.
  *
- * Adding a theme: add a block here, then its name to THEMES in
- * src/lib/theme.ts and public/theme-init.js.
+ * Register built-in themes in src/deployment/profile.ts. The generated registry
+ * supplies both the startup script and Settings. Profiles can supply extra CSS.
  */
 
 /* Derived text strengths for every theme except midnight (overridden below). */

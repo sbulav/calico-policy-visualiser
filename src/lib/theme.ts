@@ -1,56 +1,58 @@
-export const THEMES = ['midnight', 'light', 'ember', 'dracula', 'nord', 'catppuccin'] as const;
+import preferences from '../generated/profile/preferences.js';
+import registry from '../generated/profile/registry.json';
 
-export type ThemeName = (typeof THEMES)[number];
-
+export const THEMES = registry.themes;
 export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const THEME_STORAGE_KEY = 'calico-visualiser:theme';
 
-export function isThemeName(value: unknown): value is ThemeName {
-  return typeof value === 'string' && (THEMES as readonly string[]).includes(value);
+export function isThemeName(value: unknown): value is string {
+  return THEMES.some(theme => theme.id === value);
 }
 
-// Reads a stored theme; null when nothing valid is stored or storage is
-// blocked (private mode, disabled site data).
-export function loadTheme(storage: ThemeStorage): ThemeName | null {
+function supportedPreference(read: () => unknown) {
   try {
-    const stored = storage.getItem(THEME_STORAGE_KEY);
-    return isThemeName(stored) ? stored : null;
+    const id = read();
+    return isThemeName(id) ? id : null;
   } catch {
     return null;
   }
 }
 
-// Persists the choice when storage allows; the theme still applies for the
-// session when it does not.
-export function saveTheme(name: ThemeName, storage: ThemeStorage): void {
+export function resolveTheme(storage: ThemeStorage, prefersDark: boolean, adapter = preferences): string {
+  return supportedPreference(() => adapter?.readTheme())
+    ?? supportedPreference(() => storage.getItem(THEME_STORAGE_KEY))
+    ?? registry.defaults[prefersDark ? 'dark' : 'light'];
+}
+
+export function saveTheme(name: string, storage: ThemeStorage, adapter = preferences): void {
   try {
     storage.setItem(THEME_STORAGE_KEY, name);
   } catch {
-    // Storage blocked: keep the in-memory choice only.
+    // Local storage may be blocked independently of the adapter.
+  }
+  try {
+    adapter?.writeTheme(name);
+  } catch {
+    // The user's choice still applies to the current page.
   }
 }
 
-export function resolveTheme(stored: ThemeName | null, prefersDark: boolean): ThemeName {
-  if (stored) return stored;
-  return prefersDark ? 'midnight' : 'light';
-}
-
 // localStorage behind a lazy accessor: reading `window.localStorage` itself
-// throws when site data is blocked, and loadTheme/saveTheme catch that.
+// throws when site data is blocked, and resolveTheme/saveTheme catch that.
 export const browserThemeStorage: ThemeStorage = {
   getItem: (key) => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value),
 };
 
-// The theme public/theme-init.js applied before first paint.
-export function currentTheme(): ThemeName {
+// The theme the startup script applied before first paint.
+export function currentTheme(): string {
   const applied = document.documentElement.dataset.theme;
-  return isThemeName(applied) ? applied : 'midnight';
+  return isThemeName(applied) ? applied : registry.defaults.dark;
 }
 
 // Switches the page to `name`. The browser chrome colour follows the canvas.
-export function applyTheme(name: ThemeName): void {
+export function applyTheme(name: string): void {
   const root = document.documentElement;
   root.dataset.theme = name;
   const canvas = getComputedStyle(root).getPropertyValue('--theme-canvas').trim();

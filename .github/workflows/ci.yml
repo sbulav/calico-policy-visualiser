@@ -26,14 +26,24 @@ jobs:
       - name: Test
         run: npm run test
 
-      - name: Build (type-check + bundle)
-        run: npm run build
-
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Browser tests (Playwright + axe)
-        run: npm run test:e2e
+      - name: Build and test the example deployment
+        env:
+          DEPLOYMENT_PROFILE: examples/ocean
+        run: |
+          npm run build
+          npm run test:e2e
+
+      - name: Rebuild standalone and verify isolation
+        run: |
+          npm run build
+          if grep -rEl 'Example Policy Viewer|Example portal|example:theme|example.org/|data-theme=.ocean' dist; then
+            echo "Example deployment data leaked into the standalone build"
+            exit 1
+          fi
+          npm run test:e2e
 
       - name: Upload Playwright report
         if: failure()
